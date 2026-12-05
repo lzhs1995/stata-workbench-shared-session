@@ -15,7 +15,7 @@
 
 [观看演示](#demo) · [安装](#安装) · [平台状态](#平台状态) · [已知限制](#已知限制)
 
-<img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/main/.github/assets/hero.png" alt="示意图：smoke.do 在 VS Code 的 Stata Terminal 运行并输出 STATA_WORKBENCH_SMOKE_OK；用户设定 scalar public_shared_demo = 40，Agent 通过 tools/shared_stata.py 在同一会话加 2，原 Terminal 随后显示 42；回执写入 .stata-receipts/" width="900">
+<img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/f051234eb5a87fe11b794c65a55a940efc4ae39b/.github/assets/hero.png" alt="示意图：smoke.do 在 VS Code 的 Stata Terminal 运行并输出 STATA_WORKBENCH_SMOKE_OK；用户设定 scalar public_shared_demo = 40，Agent 通过 tools/shared_stata.py 在同一会话加 2，原 Terminal 随后显示 42；回执写入 .stata-receipts/" width="900">
 
 </div>
 

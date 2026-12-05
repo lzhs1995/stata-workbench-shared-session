@@ -15,7 +15,7 @@ English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
 [Watch the demo](#demo) · [Install](#install) · [Platform status](#platform-status) · [Known limitations](#known-limitations)
 
-<img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/main/.github/assets/hero.png" alt="Illustration: smoke.do runs in the VS Code Stata Terminal and prints STATA_WORKBENCH_SMOKE_OK; the user sets scalar public_shared_demo = 40, the agent adds 2 through tools/shared_stata.py in the same session, and the original Terminal then displays 42; receipts go to .stata-receipts/" width="900">
+<img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/f051234eb5a87fe11b794c65a55a940efc4ae39b/.github/assets/hero.png" alt="Illustration: smoke.do runs in the VS Code Stata Terminal and prints STATA_WORKBENCH_SMOKE_OK; the user sets scalar public_shared_demo = 40, the agent adds 2 through tools/shared_stata.py in the same session, and the original Terminal then displays 42; receipts go to .stata-receipts/" width="900">
 
 </div>
 
