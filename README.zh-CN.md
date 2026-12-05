@@ -15,6 +15,8 @@
 
 [观看演示](#demo) · [安装](#安装) · [平台状态](#平台状态) · [已知限制](#已知限制)
 
+<img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/main/.github/assets/hero.png" alt="示意图：smoke.do 在 VS Code 的 Stata Terminal 运行并输出 STATA_WORKBENCH_SMOKE_OK；用户设定 scalar public_shared_demo = 40，Agent 通过 tools/shared_stata.py 在同一会话加 2，原 Terminal 随后显示 42；回执写入 .stata-receipts/" width="900">
+
 </div>
 
 <a id="demo"></a>
@@ -22,9 +24,9 @@
 ## 演示
 
 <a href="https://www.youtube.com/watch?v=o5j_lmpXTs0"><img src="https://i.ytimg.com/vi/o5j_lmpXTs0/maxresdefault.jpg" alt="共用同一会话" width="400"></a> <a href="https://www.youtube.com/watch?v=L7Q0aul5MkE"><img src="https://i.ytimg.com/vi/L7Q0aul5MkE/maxresdefault.jpg" alt="从载入到回归与回执" width="400"></a>
-<br><sub>共用同一会话（0:30）· 从载入到回归与回执（3:20）· English / 繁體中文字幕 · 合成数据</sub>
+<br><sub>共用同一会话（0:30）· 从载入到回归与回执（3:20）· 英文 / 繁体中文字幕 · 合成数据</sub>
 
-历史实录与真实彩排回执展示在 VS Code 载入合成数据，再把 do 文件送入同一个 Stata 会话；人的界面操作由脚本代打。详细版区分 1,200 行数据与 1,141 个估计样本，并把模型存盘命令标为未执行的示例。两支视频都是无声剪辑版，带繁中和英文硬字幕。
+历史实录与真实彩排回执展示在 VS Code 载入合成数据，再把 do 文件送入同一个 Stata 会话；人的界面操作由脚本代打。详细版区分 1,200 行数据与 1,141 个观测的估计样本，并把模型存盘命令标为未执行的示例。两支视频都是无声剪辑版，带繁中和英文硬字幕。
 
 ## 项目导览
 
