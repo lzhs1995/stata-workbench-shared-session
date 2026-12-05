@@ -1,11 +1,41 @@
-# Stata Workbench Shared Session
+<div align="center">
 
 <img src="media/icon.png" alt="Stata Workbench Shared Session 標誌" width="96">
 
+# Stata Workbench Shared Session
+
+**VS Code 擴充套件：你和 AI agent 輪流使用同一個可見的 Stata 工作階段，共享資料、巨集、scalar、結果和圖形。**
+
+[![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
+[![Pre-release v0.1.3-rc.7.45](https://img.shields.io/badge/pre--release-v0.1.3--rc.7.45-555)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.45)
+[![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
+![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
+
 [English](README.md) | [简体中文](README.zh-CN.md) | 繁體中文
 
-這是一個 VS Code 擴充套件：人和 AI agent 輪流使用同一個可見的 Stata 工作階段。雙方的程式碼
-都送到同一個 backend，所以資料、巨集、scalar、結果和圖形是共享的。
+[觀看示範](#demo) · [安裝](#安裝) · [平台狀態](#平台狀態) · [已知限制](#已知限制)
+
+</div>
+
+<a id="demo"></a>
+
+## 示範
+
+<a href="https://www.youtube.com/watch?v=o5j_lmpXTs0"><img src="https://i.ytimg.com/vi/o5j_lmpXTs0/maxresdefault.jpg" alt="共用同一會話" width="400"></a> <a href="https://www.youtube.com/watch?v=L7Q0aul5MkE"><img src="https://i.ytimg.com/vi/L7Q0aul5MkE/maxresdefault.jpg" alt="從載入到回歸與回執" width="400"></a>
+<br><sub>共用同一會話（0:30）· 從載入到回歸與回執（3:20）· English / 繁體中文字幕 · 合成資料</sub>
+
+歷史實錄與真實彩排回執展示在 VS Code 載入合成資料，再將 do 檔送入同一 Stata 會話；人的 UI 操作由腳本代打。詳片區分 1,200 列資料與 1,141 筆估計樣本，並將模型落盤命令標為未執行示例。兩支影片皆為無聲剪輯版，附繁中／英文燒錄字幕。
+
+## 專案導覽
+
+| 倉庫 | 角色 |
+| --- | --- |
+| [Shared Session](https://github.com/lzhs1995/stata-workbench-shared-session) | 現役執行環境與版本發行 |
+| [Operating skill](https://github.com/lzhs1995/stata-workbench-shared-session-skill) | 獨立版本的代理操作指南與執行環境相容檢查 |
+| [Next](https://github.com/lzhs1995/stata-workbench-next) | 使用獨立設定與連接埠的開發預覽版 |
+
+三個倉庫各自維護版本。請依相容紀錄選用執行環境與操作技能；Next 為獨立預覽版，
+不會取代現有的研究工作階段。
 
 ## 這是什麼
 

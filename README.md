@@ -1,25 +1,28 @@
-# Stata Workbench Shared Session
+<div align="center">
 
 <img src="media/icon.png" alt="Stata Workbench Shared Session logo" width="96">
 
+# Stata Workbench Shared Session
+
+**A VS Code extension that lets you and AI agents take turns in one visible Stata session, sharing the same data, macros, scalars, results and graphs.**
+
+[![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
+[![Pre-release v0.1.3-rc.7.45](https://img.shields.io/badge/pre--release-v0.1.3--rc.7.45-555)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.45)
+[![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
+![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
+
 English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
-A VS Code extension that lets a person and AI agents use one visible Stata
-session in turn. Both send code to the same backend, so data, macros, scalars,
-results and graphs are shared.
+[Watch the demo](#demo) · [Install](#install) · [Platform status](#platform-status) · [Known limitations](#known-limitations)
+
+</div>
 
 ## Demo
 
-- [Quick overview (30 seconds)](https://youtu.be/o5j_lmpXTs0)
-- [Walkthrough (3:20)](https://youtu.be/L7Q0aul5MkE)
+<a href="https://www.youtube.com/watch?v=o5j_lmpXTs0"><img src="https://i.ytimg.com/vi/o5j_lmpXTs0/maxresdefault.jpg" alt="One shared session" width="400"></a> <a href="https://www.youtube.com/watch?v=L7Q0aul5MkE"><img src="https://i.ytimg.com/vi/L7Q0aul5MkE/maxresdefault.jpg" alt="Shared-session walkthrough" width="400"></a>
+<br><sub>One shared session (0:30) · Shared-session walkthrough (3:20) · English / 繁體中文 captions · synthetic data</sub>
 
-Historical recordings and genuine rehearsal receipts show synthetic data loaded in VS Code and a do-file submitted to the same Stata session. Human UI actions are scripted. The walkthrough distinguishes 1,200 loaded rows from 1,141 regression observations and labels the model-to-disk command as an unexecuted example.
-
-Silent, edited videos with burned-in Traditional Chinese and English captions.
-
-歷史實錄與真實彩排回執展示在 VS Code 載入合成資料，再將 do 檔送入同一 Stata 會話；人的 UI 操作由腳本代打。詳片區分 1,200 列資料與 1,141 筆估計樣本，並將模型落盤命令標為未執行示例。
-
-無聲剪輯版，附繁中／英文燒錄字幕。
+Historical recordings and genuine rehearsal receipts show synthetic data loaded in VS Code and a do-file submitted to the same Stata session. Human UI actions are scripted. The walkthrough distinguishes 1,200 loaded rows from 1,141 regression observations and labels the model-to-disk command as an unexecuted example. Both videos are silent and edited, with burned-in Traditional Chinese and English captions.
 
 Derived from [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench).
 
