@@ -1,11 +1,43 @@
-# Stata Workbench Shared Session
+<div align="center">
 
 <img src="media/icon.png" alt="Stata Workbench Shared Session 标志" width="96">
 
+# Stata Workbench Shared Session
+
+**VS Code 扩展：你和 AI agent 轮流使用同一个可见的 Stata 会话，共享数据、宏、scalar、结果和图形。**
+
+[![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
+[![Pre-release v0.1.3-rc.7.45](https://img.shields.io/badge/pre--release-v0.1.3--rc.7.45-555)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.45)
+[![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
+![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
+
 [English](README.md) | 简体中文 | [繁體中文](README.zh-TW.md)
 
-这是一个 VS Code 扩展：人和 AI agent 轮流使用同一个可见的 Stata 会话。双方的代码
-都送到同一个 backend，所以数据、宏、scalar、结果和图形是共享的。
+[观看演示](#demo) · [安装](#安装) · [平台状态](#平台状态) · [已知限制](#已知限制)
+
+<img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/f051234eb5a87fe11b794c65a55a940efc4ae39b/.github/assets/hero.png" alt="示意图：smoke.do 在 VS Code 的 Stata Terminal 运行并输出 STATA_WORKBENCH_SMOKE_OK；用户设定 scalar public_shared_demo = 40，Agent 通过 tools/shared_stata.py 在同一会话加 2，原 Terminal 随后显示 42；回执写入 .stata-receipts/" width="900">
+
+</div>
+
+<a id="demo"></a>
+
+## 演示
+
+<a href="https://www.youtube.com/watch?v=o5j_lmpXTs0"><img src="https://i.ytimg.com/vi/o5j_lmpXTs0/maxresdefault.jpg" alt="共用同一会话" width="400"></a> <a href="https://www.youtube.com/watch?v=L7Q0aul5MkE"><img src="https://i.ytimg.com/vi/L7Q0aul5MkE/maxresdefault.jpg" alt="从载入到回归与回执" width="400"></a>
+<br><sub>共用同一会话（0:30）· 从载入到回归与回执（3:20）· 英文 / 繁体中文字幕 · 合成数据</sub>
+
+历史实录与真实彩排回执展示在 VS Code 载入合成数据，再把 do 文件送入同一个 Stata 会话；人的界面操作由脚本代打。详细版区分 1,200 行数据与 1,141 个观测的估计样本，并把模型存盘命令标为未执行的示例。两支视频都是无声剪辑版，带繁中和英文硬字幕。
+
+## 项目导览
+
+| 仓库 | 角色 |
+| --- | --- |
+| [Shared Session](https://github.com/lzhs1995/stata-workbench-shared-session) | 现役运行环境与版本发布 |
+| [Operating skill](https://github.com/lzhs1995/stata-workbench-shared-session-skill) | 独立版本的 agent 操作指南与运行环境兼容检查 |
+| [Next](https://github.com/lzhs1995/stata-workbench-next) | 使用独立配置与端口的开发预览版 |
+
+三个仓库各自维护版本。请按兼容记录选用运行环境与操作 skill；Next 是独立预览版，
+不会取代现有的研究会话。
 
 ## 这是什么
 
