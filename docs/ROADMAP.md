@@ -1,27 +1,7 @@
-> Historical document: current public release instructions and scope are in [QUICKSTART](QUICKSTART.md), [ACCEPTANCE](ACCEPTANCE.md) and [RELEASE](RELEASE.md). Older platform/version claims below do not certify the current version.
+# Roadmap (`v0.2.2 → v0.3 → v1.0`)
 
-# Roadmap
+See the full origin, four-generation architectural evolution (2026.04 – 2026.12), seven operational shared-session guarantees, and multi-agent source-verified roadmap:
 
-## Near Term
-
-- Keep GitHub Release VSIX and Open VSX packages aligned.
-- Add screenshots or short GIFs showing `Stata Terminal`, `Stata Graphs`, and taught task output.
-- Add smaller focused demo files for graph routing, `putdocx`, and bridge recovery.
-- Improve clean-profile smoke-test instructions for community contributors.
-
-## Documentation
-
-- Expand the taught task guide with screenshots and expected output snippets.
-- Add a contributor checklist for reproducing bridge bugs.
-- Document known editor differences across VS Code, VSCodium, Cursor, and Windsurf.
-
-## Packaging
-
-- Continue excluding private data, local logs, generated outputs, Stata license files, and tokens.
-- Consider Visual Studio Marketplace publication only if the publisher/PAT workflow becomes worthwhile.
-
-## Runtime
-
-- Improve graph-panel diagnostics and examples.
-- Keep visible execution, single-flight bridge behavior, and audit-log verification as the default workflow.
-- Collect community feedback for non-Windows and non-Stata 18 MP setups before claiming broader support.
+- English: [ORIGIN_AND_ROADMAP.md](ORIGIN_AND_ROADMAP.md)
+- 简体中文: [ORIGIN_AND_ROADMAP.zh-CN.md](ORIGIN_AND_ROADMAP.zh-CN.md)
+- 繁體中文: [ORIGIN_AND_ROADMAP.zh-TW.md](ORIGIN_AND_ROADMAP.zh-TW.md)

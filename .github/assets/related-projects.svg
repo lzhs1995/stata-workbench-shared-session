@@ -1,71 +1,220 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="780" viewBox="0 0 1400 780">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#374151"/></marker><marker id="ah-dark" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1f2937"/></marker><marker id="ah-grey" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker></defs>
-<rect width="1400" height="780" fill="#ffffff"/>
-<text x="30" y="36" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#111827" text-anchor="start">How Stata Workbench Shared Session relates to similar projects (checked 2026-12-08)</text>
-<rect x="30" y="60" width="1340" height="450" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="50" y="86" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#475569" text-anchor="start">Competing VS Code extensions: each runs Stata from the editor and lets AI agents run Stata, so they are alternatives for the same users</text>
-<rect x="60" y="110" width="380" height="128" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
-<text x="76" y="138" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="bold" fill="#111827" text-anchor="start">hanlulong/stata-mcp</text>
-<text x="76" y="160" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">MIT · Lu Han · ★ 538</text>
-<text x="76" y="184" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">MCP over HTTP at localhost:4000</text>
-<text x="76" y="203" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">multi-session mode: parallel isolated sessions</text>
-<rect x="60" y="340" width="380" height="128" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
-<text x="76" y="368" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="bold" fill="#111827" text-anchor="start">tmonk/stata-workbench</text>
-<text x="76" y="390" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">AGPL-3.0 · Thomas Monk · ★ 33</text>
-<text x="76" y="414" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">Stata Terminal, Data Browser, highlighting</text>
-<text x="76" y="433" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">agents use their own stdio mcp-stata</text>
-<rect x="520" y="220" width="340" height="168" rx="10" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/>
-<text x="536" y="248" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="bold" fill="#111827" text-anchor="start">This project</text>
-<text x="536" y="270" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">lzhs1995/stata-workbench-shared-session</text>
-<text x="536" y="294" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">AGPL-3.0-or-later · ★ 1</text>
-<text x="536" y="313" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">one visible session shared by</text>
-<text x="536" y="332" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">the person and agents</text>
-<text x="536" y="351" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">loopback bridge, identity checks,</text>
-<text x="536" y="370" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">one POST per agent run, receipts</text>
-<rect x="1000" y="220" width="340" height="148" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
-<text x="1016" y="248" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="bold" fill="#111827" text-anchor="start">ZihaoVistonWang/stata-all-in-one</text>
-<text x="1016" y="270" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">SAiO · MIT · Zihao Viston Wang · ★ 51</text>
-<text x="1016" y="294" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">embedded console, outline, hover help,</text>
-<text x="1016" y="313" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">data viewer, completion</text>
-<text x="1016" y="332" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">AI Skill: separate Rust service</text>
-<rect x="520" y="600" width="340" height="110" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
-<text x="536" y="628" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="bold" fill="#111827" text-anchor="start">tmonk/mcp-stata</text>
-<text x="536" y="650" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">AGPL-3.0 · ★ 92</text>
-<text x="536" y="674" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">MCP server for Stata (Python)</text>
-<rect x="1000" y="600" width="340" height="110" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
-<text x="1016" y="628" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="bold" fill="#111827" text-anchor="start">ZihaoVistonWang/stata-outline</text>
-<text x="1016" y="650" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">earlier extension by the SAiO author</text>
-<text x="1016" y="674" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#1f2937" text-anchor="start">outline for .do files</text>
-<path d="M 250 238 L 250 340" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ah-grey)"/>
-<text x="262" y="280" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#6b7280" text-anchor="start">tmonk credits portions</text>
-<text x="262" y="297" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#6b7280" text-anchor="start">derived from stata-mcp</text>
-<path d="M 440 404 L 480 404 L 480 330 L 520 330" fill="none" stroke="#1f2937" stroke-width="2.6" marker-end="url(#ah-dark)"/>
-<text x="492" y="424" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2937" text-anchor="start">derived code;</text>
-<text x="492" y="441" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#1f2937" text-anchor="start">not a GitHub fork</text>
-<path d="M 440 174 L 480 174 L 480 262 L 520 262" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#ah-blue)"/>
-<text x="492" y="196" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#2563eb" text-anchor="start">design comparison,</text>
-<text x="492" y="213" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#2563eb" text-anchor="start">early Windows scripts</text>
-<path d="M 1000 294 L 860 294" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#ah-purple)"/>
-<text x="930" y="222" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#7c3aed" text-anchor="middle">feature design</text>
-<text x="930" y="239" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#7c3aed" text-anchor="middle">and README</text>
-<text x="930" y="256" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#7c3aed" text-anchor="middle">structure referenced;</text>
-<text x="930" y="273" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#7c3aed" text-anchor="middle">no code copied</text>
-<path d="M 690 600 L 690 388" fill="none" stroke="#15803d" stroke-width="2.2" marker-end="url(#ah-green)"/>
-<text x="702" y="548" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#15803d" text-anchor="start">runs as the Stata service</text>
-<text x="702" y="565" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#15803d" text-anchor="start">(mcp-stata 1.26.1 via uvx)</text>
-<path d="M 520 670 L 250 670 L 250 468" fill="none" stroke="#15803d" stroke-width="2.2" marker-end="url(#ah-green)"/>
-<text x="262" y="560" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#15803d" text-anchor="start">powers it</text>
-<path d="M 1170 600 L 1170 368" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ah-grey)"/>
-<text x="1182" y="548" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#6b7280" text-anchor="start">SAiO is derived</text>
-<text x="1182" y="565" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" fill="#6b7280" text-anchor="start">from Stata Outline</text>
-<path d="M 30 748 L 70 748" fill="none" stroke="#1f2937" stroke-width="2.6" marker-end="url(#ah-dark)"/>
-<text x="80" y="753" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1f2937" text-anchor="start">code derived from</text>
-<path d="M 227.3 748 L 267.3 748" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ah-grey)"/>
-<text x="277.3" y="753" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1f2937" text-anchor="start">derivation credited by those projects</text>
-<path d="M 562.6 748 L 602.6 748" fill="none" stroke="#15803d" stroke-width="2.2" marker-end="url(#ah-green)"/>
-<text x="612.6" y="753" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1f2937" text-anchor="start">runs as a service</text>
-<path d="M 759.9000000000001 748 L 799.9000000000001 748" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#ah-blue)"/>
-<text x="809.9000000000001" y="753" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1f2937" text-anchor="start">design comparison</text>
-<path d="M 957.2 748 L 997.2 748" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#ah-purple)"/>
-<text x="1007.2" y="753" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1f2937" text-anchor="start">design and README referenced, no code copied</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1360" viewBox="0 0 1400 1360">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#374151"/></marker><marker id="ah-dark" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1f2937"/></marker><marker id="ah-grey" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker><marker id="ah-teal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker><marker id="ah-warm" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#c2410c"/></marker></defs>
+<rect width="1400" height="1360" fill="#ffffff"/>
+<text x="30" y="38" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="21" font-weight="bold" fill="#111827" text-anchor="start">How Stata Workbench Shared Session relates to peer Stata &amp; R agent projects</text>
+<text x="30" y="62" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#64748b" text-anchor="start">Checked 2026-12-08. Stars and creation dates from the GitHub API; runtime paths verified from each repository's source code.</text>
+<rect x="20" y="80" width="1360" height="462" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="40" y="108" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#334155" text-anchor="start">1  Lineage &amp; cross-pollination: code origin, Stata peers, and the RStudio shared-session north star</text>
+<rect x="40" y="126" width="300" height="98" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.7"/>
+<text x="54" y="151" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">hanlulong/stata-mcp</text>
+<text x="54" y="170" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#475569" text-anchor="start">MIT · ★ 538 · created 2025-03</text>
+<text x="54" y="192.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">VS Code extension + MCP server</text>
+<text x="54" y="209.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">on localhost:4000, multi-session workers</text>
+<rect x="530" y="126" width="340" height="98" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.7"/>
+<text x="544" y="151" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">tmonk/mcp-stata</text>
+<text x="544" y="170" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#475569" text-anchor="start">AGPL-3.0-or-later · ★ 92 · created 2025-12</text>
+<text x="544" y="192.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">Python pystata MCP service for Stata</text>
+<text x="544" y="209.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">(last commit 2026-05-11; pinned &amp; patched here)</text>
+<rect x="1060" y="126" width="300" height="98" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.7"/>
+<text x="1074" y="151" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">ZihaoVistonWang/stata-outline</text>
+<text x="1074" y="170" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#475569" text-anchor="start">★ 2 · created 2025-11 · by the SAiO author</text>
+<text x="1074" y="192.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">multi-level section outline for .do files</text>
+<rect x="40" y="286" width="300" height="132" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.7"/>
+<text x="54" y="311" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">tmonk/stata-workbench</text>
+<text x="54" y="330" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#475569" text-anchor="start">AGPL-3.0-or-later · ★ 33 · created 2025-12</text>
+<text x="54" y="352.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">Stata Terminal, Data Browser, highlighting;</text>
+<text x="54" y="369.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">runs on tmonk/mcp-stata, while external</text>
+<text x="54" y="387.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">agents launch a separate stdio process</text>
+<rect x="530" y="286" width="340" height="136" rx="10" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/>
+<text x="544" y="311" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">This project (v0.2.1)</text>
+<text x="544" y="330" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#475569" text-anchor="start">lzhs1995/stata-workbench-shared-session</text>
+<text x="544" y="352.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">AGPL-3.0-or-later · created 2026-05</text>
+<text x="544" y="369.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">1 ordinary VS Code window = 1 visible live</text>
+<text x="544" y="387.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">Stata memory session shared by person &amp; AI</text>
+<rect x="1060" y="286" width="300" height="132" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.7"/>
+<text x="1074" y="311" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">SAiO (stata-all-in-one) 0.3.18</text>
+<text x="1074" y="330" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#475569" text-anchor="start">MIT · ★ 51 · created 2026-01</text>
+<text x="1074" y="352.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">embedded C++ Console, outline, completion,</text>
+<text x="1074" y="369.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">.dta viewer; AI Skill runs as a separate</text>
+<text x="1074" y="387.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">local Rust service (default 127.0.0.1:19522)</text>
+<rect x="320" y="444" width="760" height="82" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.7"/>
+<text x="334" y="469" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">IMNMV/ClaudeR  (R · RStudio live shared-session reference)</text>
+<text x="334" y="488" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#475569" text-anchor="start">MIT · ★ 381 · created 2025-03 · cross-language paradigm inspiration (no code copied)</text>
+<text x="334" y="510.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.6" font-weight="normal" fill="#1f2937" text-anchor="start">Proved researchers want AI inside their live .GlobalEnv console + human-reviewed edits — brought to Stata here.</text>
+<path d="M 190 224 L 190 286" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ah-grey)"/>
+<text x="202" y="246" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#6b7280" text-anchor="start">tmonk credits portions</text>
+<text x="202" y="262" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#6b7280" text-anchor="start">derived from stata-mcp</text>
+<path d="M 340 198 L 492 198 L 492 326 L 530 326" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#ah-blue)"/>
+<text x="348" y="170" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#2563eb" text-anchor="start">Apr 2026 comparison &amp;</text>
+<text x="348" y="186" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#2563eb" text-anchor="start">scoped graph lessons</text>
+<path d="M 340 382 L 530 382" fill="none" stroke="#1f2937" stroke-width="2.8" marker-end="url(#ah-dark)"/>
+<text x="348" y="400" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.3" font-weight="normal" fill="#1f2937" text-anchor="start">derived code base</text>
+<text x="348" y="416" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.3" font-weight="normal" fill="#1f2937" text-anchor="start">(AGPL-3.0-or-later; not a fork)</text>
+<path d="M 700 224 L 700 286" fill="none" stroke="#15803d" stroke-width="2.2" marker-end="url(#ah-green)"/>
+<text x="712" y="246" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#15803d" text-anchor="start">mcp-stata 1.26.1 private runtime</text>
+<text x="712" y="262" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#15803d" text-anchor="start">copy per window + anti-fabrication guard</text>
+<path d="M 1060 352 L 870 352" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-dasharray="3 5" marker-end="url(#ah-purple)"/>
+<text x="965" y="300" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.4" font-weight="normal" fill="#7c3aed" text-anchor="middle">feature design &amp; README</text>
+<text x="965" y="316" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.4" font-weight="normal" fill="#7c3aed" text-anchor="middle">structure referenced;</text>
+<text x="965" y="332" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.4" font-weight="normal" fill="#7c3aed" text-anchor="middle">0 code copied (in NOTICE)</text>
+<path d="M 1210 224 L 1210 286" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ah-grey)"/>
+<text x="1222" y="246" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#6b7280" text-anchor="start">SAiO evolved from</text>
+<text x="1222" y="262" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#6b7280" text-anchor="start">Stata Outline</text>
+<path d="M 700 444 L 700 422" fill="none" stroke="#0f766e" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#ah-teal)"/>
+<rect x="20" y="558" width="1360" height="782" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="40" y="586" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#334155" text-anchor="start">2  Runtime reality: do the researcher and external AI agents share the same live Stata memory?</text>
+<text x="40" y="608" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#64748b" text-anchor="start">Left: peer Stata extensions (dual-process or headless session workers). Right: this project (one visible live Stata memory session per window).</text>
+<rect x="40" y="624" width="650" height="224" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+<text x="56" y="649" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">tmonk/stata-workbench + tmonk/mcp-stata</text>
+<text x="674" y="649" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.8" font-weight="bold" fill="#6d28d9" text-anchor="end">two isolated Stata processes</text>
+<text x="56" y="677" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Person</text>
+<rect x="56" y="683" width="124" height="30" rx="6" fill="#f3f4f6" stroke="#4b5563" stroke-width="1.4"/>
+<text x="118.0" y="702.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Person · editor</text>
+<path d="M 180 698 L 202 698" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="202" y="683" width="150" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="277.0" y="702.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">extension MCP client</text>
+<path d="M 352 698 L 374 698" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="374" y="683" width="152" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="450.0" y="702.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">mcp-stata (stdio)</text>
+<path d="M 526 698 L 548 698" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="548" y="683" width="114" height="30" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="605.0" y="702.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Stata process A</text>
+<text x="56" y="733" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">External AI agent</text>
+<rect x="56" y="739" width="124" height="30" rx="6" fill="#f3f4f6" stroke="#4b5563" stroke-width="1.4"/>
+<text x="118.0" y="758.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">AI agent</text>
+<path d="M 180 754 L 202 754" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="202" y="739" width="150" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="277.0" y="758.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">agent's MCP client</text>
+<path d="M 352 754 L 374 754" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="374" y="739" width="152" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="450.0" y="758.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">mcp-stata (stdio, uvx)</text>
+<path d="M 526 754 L 548 754" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="548" y="739" width="114" height="30" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="605.0" y="758.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Stata process B</text>
+<text x="56" y="790" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">Each MCP client spawns its own stdio Stata process: frames, macros and e(b) in Process A</text>
+<text x="56" y="806" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">are invisible to Process B unless saved to .dta on disk and reloaded.</text>
+<text x="56" y="834" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="normal" fill="#475569" text-anchor="start" font-style="italic">Strength: strict process isolation (last commits 2026-05-10/11; mcp-stata #64 open on MCP SDK 2.0).</text>
+<rect x="40" y="860" width="650" height="224" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+<text x="56" y="885" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">hanlulong/stata-mcp</text>
+<text x="674" y="885" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.8" font-weight="bold" fill="#6d28d9" text-anchor="end">HTTP :4000 multi-session workers</text>
+<text x="56" y="913" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Person</text>
+<rect x="56" y="919" width="124" height="30" rx="6" fill="#f3f4f6" stroke="#4b5563" stroke-width="1.4"/>
+<text x="118.0" y="938.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Person · editor</text>
+<path d="M 180 934 L 202 934" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="202" y="919" width="150" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="277.0" y="938.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">HTTP localhost:4000</text>
+<path d="M 352 934 L 374 934" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="374" y="919" width="152" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="450.0" y="938.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">session "default"</text>
+<path d="M 526 934 L 548 934" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="548" y="919" width="114" height="30" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="605.0" y="938.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Stata worker 0</text>
+<text x="56" y="969" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">External AI agent</text>
+<rect x="56" y="975" width="124" height="30" rx="6" fill="#f3f4f6" stroke="#4b5563" stroke-width="1.4"/>
+<text x="118.0" y="994.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">AI agent</text>
+<path d="M 180 990 L 202 990" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="202" y="975" width="150" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="277.0" y="994.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">/mcp-streamable</text>
+<path d="M 352 990 L 374 990" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="374" y="975" width="152" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="450.0" y="994.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">session_id = "x"</text>
+<path d="M 526 990 L 548 990" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="548" y="975" width="114" height="30" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="605.0" y="994.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Stata worker x</text>
+<path d="M 277 975 L 277 958 L 450 958 L 450 950" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ah-blue)"/>
+<text x="288" y="971" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.8" font-weight="normal" fill="#2563eb" text-anchor="start" font-style="italic">no session_id</text>
+<text x="56" y="1026" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">Named sessions spawn isolated workers; has Stop Execution (Ctrl/Cmd+Shift+C), but external MCP</text>
+<text x="56" y="1042" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">runs show no live agent cards in Terminal, pre-run checkpoint restore, or write-only Diff gate.</text>
+<text x="56" y="1070" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="normal" fill="#475569" text-anchor="start" font-style="italic">Strength: up to 100 parallel headless MCP workers for batch pipelines.</text>
+<rect x="40" y="1096" width="650" height="224" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+<text x="56" y="1121" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.8" font-weight="bold" fill="#111827" text-anchor="start">SAiO (stata-all-in-one) 0.3.18 + Stata-AI-Skill</text>
+<text x="674" y="1121" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.8" font-weight="bold" fill="#6d28d9" text-anchor="end">two independent runtimes</text>
+<text x="56" y="1149" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Person</text>
+<rect x="56" y="1155" width="124" height="30" rx="6" fill="#f3f4f6" stroke="#4b5563" stroke-width="1.4"/>
+<text x="118.0" y="1174.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Person · Console</text>
+<path d="M 180 1170 L 202 1170" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="202" y="1155" width="150" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="277.0" y="1174.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">Node.js worker (IPC)</text>
+<path d="M 352 1170 L 374 1170" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="374" y="1155" width="152" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="450.0" y="1174.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">C++ Node-API addon</text>
+<path d="M 526 1170 L 548 1170" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="548" y="1155" width="114" height="30" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="605.0" y="1174.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Stata library A</text>
+<text x="56" y="1205" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">External AI agent</text>
+<rect x="56" y="1211" width="124" height="30" rx="6" fill="#f3f4f6" stroke="#4b5563" stroke-width="1.4"/>
+<text x="118.0" y="1230.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">AI agent</text>
+<path d="M 180 1226 L 202 1226" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="202" y="1211" width="150" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="277.0" y="1230.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">HTTP 127.0.0.1:19522</text>
+<path d="M 352 1226 L 374 1226" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="374" y="1211" width="152" height="30" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+<text x="450.0" y="1230.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#111827" text-anchor="middle">Rust service (serial)</text>
+<path d="M 526 1226 L 548 1226" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="548" y="1211" width="114" height="30" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="605.0" y="1230.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="bold" fill="#111827" text-anchor="middle">Stata library B</text>
+<text x="56" y="1262" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">By design (src/extension.js &amp; ARCHITECTURE.md), the Console and Rust AI Skill load two separate</text>
+<text x="56" y="1278" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">Stata runtimes: AI cannot read Console live memory/e(b), streams no live output, &amp; HTTP 409s when busy.</text>
+<text x="56" y="1306" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="normal" fill="#475569" text-anchor="start" font-style="italic">Strength: best-in-class .do highlighting/outline, zero-Stata .dta preview, &amp; standalone CLI skill.</text>
+<rect x="710" y="624" width="650" height="696" rx="12" fill="#fff7ed" stroke="#c2410c" stroke-width="3"/>
+<text x="728" y="653" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#111827" text-anchor="start">This project · v0.2.1</text>
+<text x="1342" y="653" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.2" font-weight="bold" fill="#c2410c" text-anchor="end">1 ordinary window = 1 live shared session</text>
+<rect x="730" y="672" width="290" height="114" rx="8" fill="#ffffff" stroke="#4b5563" stroke-width="1.6"/>
+<text x="744" y="695" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.2" font-weight="bold" fill="#111827" text-anchor="start">Researcher (in VS Code)</text>
+<text x="744" y="716.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#1f2937" text-anchor="start">.do editor: Run File / Run Selection</text>
+<text x="744" y="733.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#1f2937" text-anchor="start">Stata Terminal (live stream + Stop □)</text>
+<text x="744" y="751.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#1f2937" text-anchor="start">Stata Graphs &amp; Data Browser + Diff review</text>
+<rect x="1050" y="672" width="290" height="114" rx="8" fill="#ffffff" stroke="#4b5563" stroke-width="1.6"/>
+<text x="1064" y="695" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.2" font-weight="bold" fill="#111827" text-anchor="start">Any shell-capable AI agent</text>
+<text x="1064" y="716.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#1f2937" text-anchor="start">tools/workbench_agent.py CLI client</text>
+<text x="1064" y="733.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#1f2937" text-anchor="start">sessions · status · run · stop</text>
+<text x="1064" y="751.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.3" font-weight="normal" fill="#1f2937" text-anchor="start">continue · propose-edit · reconcile</text>
+<rect x="1050" y="812" width="290" height="76" rx="8" fill="#cffafe" stroke="#0e7490" stroke-width="1.6"/>
+<text x="1064" y="834" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.2" font-weight="bold" fill="#111827" text-anchor="start">Authenticated bridge 127.0.0.1:&lt;port&gt;</text>
+<text x="1064" y="854" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">owner-only registry + Bearer token;</text>
+<text x="1064" y="872" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">at most 1 POST / 0 retries · bundle check</text>
+<path d="M 1195 786 L 1195 812" fill="none" stroke="#374151" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="730" y="916" width="610" height="62" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="744" y="939" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.3" font-weight="bold" fill="#111827" text-anchor="start">Single FIFO queue &amp; human-sovereign guard (trueReady · checkpoint · Stop)</text>
+<text x="744" y="960" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#1f2937" text-anchor="start">Verified Stop restores agent pre-run checkpoint &amp; locks STOPPED_NO_RETRY until explicit continue</text>
+<path d="M 875 786 L 875 916" fill="none" stroke="#374151" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M 1195 888 L 1195 916" fill="none" stroke="#374151" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="730" y="1006" width="610" height="120" rx="10" fill="#ffedd5" stroke="#c2410c" stroke-width="2.4"/>
+<text x="744" y="1030" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14.2" font-weight="bold" fill="#111827" text-anchor="start">THE SAME VISIBLE STATA ENGINE  (mcp-stata 1.26.1 → pystata → Stata)</text>
+<text x="744" y="1051" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.2" font-weight="normal" fill="#7c2d12" text-anchor="start">Zero disk relay: AI reads the person's live frames &amp; e(b) immediately; person inspects AI's models live</text>
+<rect x="740" y="1072" width="98" height="30" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="789.0" y="1091.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="bold" fill="#7c2d12" text-anchor="middle">live dataset</text>
+<rect x="850" y="1072" width="76" height="30" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="888.0" y="1091.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="bold" fill="#7c2d12" text-anchor="middle">frames</text>
+<rect x="938" y="1072" width="124" height="30" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1000.0" y="1091.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="bold" fill="#7c2d12" text-anchor="middle">macros/scalars</text>
+<rect x="1074" y="1072" width="128" height="30" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1138.0" y="1091.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="bold" fill="#7c2d12" text-anchor="middle">e(b) / r() / est</text>
+<rect x="1214" y="1072" width="118" height="30" rx="6" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1273.0" y="1091.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.0" font-weight="bold" fill="#7c2d12" text-anchor="middle">memory graphs</text>
+<path d="M 1035 978 L 1035 1006" fill="none" stroke="#374151" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="730" y="1146" width="300" height="74" rx="8" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<circle cx="750" cy="1167" r="12" fill="#c2410c"/>
+<text x="750" y="1171.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">1</text>
+<text x="770" y="1171" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#111827" text-anchor="start">Zero-disk in-memory relay</text>
+<text x="770" y="1190.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">person loads panel &amp; runs baseline;</text>
+<text x="770" y="1205.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">AI continues on live e(b) &amp; frames</text>
+<rect x="1040" y="1146" width="300" height="74" rx="8" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<circle cx="1060" cy="1167" r="12" fill="#c2410c"/>
+<text x="1060" y="1171.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">2</text>
+<text x="1080" y="1171" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#111827" text-anchor="start">Glass-box live Terminal</text>
+<text x="1080" y="1190.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">every AI command streams in the same</text>
+<text x="1080" y="1205.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">Stata Terminal with agent attribution</text>
+<rect x="730" y="1232" width="300" height="74" rx="8" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<circle cx="750" cy="1253" r="12" fill="#c2410c"/>
+<text x="750" y="1257.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">3</text>
+<text x="770" y="1257" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#111827" text-anchor="start">Soft-Stop + Write-Only Diff</text>
+<text x="770" y="1276.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">Stop preserves backend &amp; blocks retries;</text>
+<text x="770" y="1291.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">Accept writes .do only, never auto-runs</text>
+<rect x="1040" y="1232" width="300" height="74" rx="8" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<circle cx="1060" cy="1253" r="12" fill="#c2410c"/>
+<text x="1060" y="1257.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">4</text>
+<text x="1080" y="1257" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13.8" font-weight="bold" fill="#111827" text-anchor="start">Anti-fabrication &amp; 2 windows</text>
+<text x="1080" y="1276.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">per-run completion marker + SHA receipts;</text>
+<text x="1080" y="1291.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.8" font-weight="normal" fill="#1f2937" text-anchor="start">up to 2 isolated ordinary VS Code windows</text>
 </svg>

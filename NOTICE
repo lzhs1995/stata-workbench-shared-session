@@ -15,6 +15,11 @@ This project also incorporates design comparisons, compatibility lessons, or sep
   License: MIT
   Copyright (c) 2025 Lu Han
 
+- IMNMV/ClaudeR
+  Homepage: https://github.com/IMNMV/ClaudeR
+  License: MIT (DESCRIPTION: MIT + file LICENSE; LICENSE.md)
+  Note: RStudio live shared-session paradigm inspiration; no code copied
+
 This project referenced the feature design and README structure of the
 following project. No code was copied from it:
 
