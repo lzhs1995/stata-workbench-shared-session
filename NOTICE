@@ -15,6 +15,14 @@ This project also incorporates design comparisons, compatibility lessons, or sep
   License: MIT
   Copyright (c) 2025 Lu Han
 
+This project referenced the feature design and README structure of the
+following project. No code was copied from it:
+
+- ZihaoVistonWang/stata-all-in-one (Stata All in One, SAiO)
+  Homepage: https://github.com/ZihaoVistonWang/stata-all-in-one
+  License: MIT
+  Copyright (c) 2026 Zihao Viston Wang / 王梓豪
+
 The extension icon (media/icon.png) was added by the repository owner in commit
 99683e3 (2026-05-19). It is not the upstream project's icon and is distributed
 with this project under the same terms.

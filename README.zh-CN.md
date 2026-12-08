@@ -13,7 +13,7 @@
 
 [English](README.md) | 简体中文 | [繁體中文](README.zh-TW.md)
 
-[观看演示](#demo) · [安装](#安装) · [平台状态](#平台状态) · [已知限制](#已知限制)
+[观看演示](#demo) · [功能](#功能) · [架构](#架构) · [相关项目](#相关项目) · [安装](#安装) · [平台状态](#平台状态) · [已知限制](#已知限制)
 
 <img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/f051234eb5a87fe11b794c65a55a940efc4ae39b/.github/assets/hero.png" alt="示意图：smoke.do 在 VS Code 的 Stata Terminal 运行并输出 STATA_WORKBENCH_SMOKE_OK；用户设定 scalar public_shared_demo = 40，Agent 通过 tools/shared_stata.py 在同一会话加 2，原 Terminal 随后显示 42；回执写入 .stata-receipts/" width="900">
 
@@ -75,6 +75,136 @@
   [研究交接与归档经验](docs/empirical-review-and-archive.md)
 - [发布维护](docs/RELEASE.md)、[更新日志](CHANGELOG.md)
 - [中文使用指南](docs/USAGE.zh-CN.md)
+
+## 功能
+
+<p align="center"><img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/7514315924c06bac5f11f69604e53b747fa0048d/.github/assets/features-overview.jpg" width="100%" alt="图 1：编辑器、Stata Terminal、Data Browser、状态栏、忙碌中的运行、agent 运行、导出的图形和回执文件夹的编号截图"></p>
+<p align="center">图 1. 功能总览（2026-11-17/18 在 v0.1.3-rc.7.45 上彩排的真实截图，合成数据）</p>
+
+下面的编号与图 1 对应。所有功能都作用于同一个本机、有许可的 Stata 会话。
+
+### 1. 在编辑器里运行
+
+- 对 `.do`、`.ado`、`.mata` 文件使用 **Stata: Run Current File**（`Ctrl+Shift+D`，macOS
+  `Cmd+Shift+D`）和 **Stata: Run Selection/Current Line**（`Ctrl+Shift+Enter`，macOS
+  `Cmd+Shift+Enter`）。
+- `stataMcp.runFileWorkingDirectory` 设定 Run File 的起始目录。
+
+### 2. Stata Terminal
+
+- 输出上方显示文件、上一条命令、状态和返回码。
+- 自带命令行，有 **Run**、**Stop** 和 **Clear**；PgUp/PgDown 翻看之前的命令。
+
+### 3. Data Browser
+
+- 显示当前 frame、行数和变量数，可以筛选、翻页（图 1：frame `default`，1,200 行，9 个变量）。
+- 从 Terminal 里的 Data Browser 按钮或 **Stata: View Data** 打开。
+
+### 4. 一次只运行一个
+
+- 同一个 backend 的提交按顺序执行，不论是谁发的。运行进行中状态栏显示 **Stata: BUSY**，
+  会话就绪时显示 **Stata: IDLE**。
+- Terminal 里的 **Stop** 取消当前运行，backend 不变。状态栏的 **Stata: KILL** 是终止整条
+  MCP/Stata 链的紧急手段。
+
+### 5. agent 用同一个会话
+
+- `tools/shared_stata.py` 经本机回环 bridge 向正在运行的会话发送一条命令（`--code`）或一个
+  已保存的 `.do` 文件（`--file`）。它的标记打印在同一个 Terminal 里。
+- 一方留下的数据、frame、宏、scalar 和已存储的估计结果，另一方下一次运行时都还在。图 1 里，
+  人运行的 `graph.do` 恢复了 agent 的 `analysis.do` 存下的模型。
+- 每次调用一次 POST，不自动重试。bundle 不对、会话忙或在恢复、backend 变了，客户端都会拒绝；
+  见 [agent 客户端](#agent-客户端)。
+
+### 6. 图形
+
+- 运行写出的图形文件在 Terminal 里显示为缩略图。点 **Open** 后 Stata Graphs 面板显示这个文件，
+  不会再跑一次 Stata。
+- 图 1 展示的是导出的 PNG 本身；彩排截图里没有 Stata Graphs 面板。
+
+### 7. 回执
+
+- agent 每次调用都写一个私有回执文件夹（默认 `.stata-receipts/`，或 `--receipt-dir`），
+  里面有请求、实际提交的 `.do` 字节、响应和运行日志。
+- 回执里有你的代码和输出，不要提交到仓库。
+
+## 架构
+
+<p align="center"><img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/7514315924c06bac5f11f69604e53b747fa0048d/.github/assets/architecture.png" width="100%" alt="图 2：人的路线从编辑器命令和 webview 面板经执行控制和 MCP 客户端到 mcp-stata 与 Stata；agent 的路线从 tools/shared_stata.py 经身份检查和本机回环 bridge 进入同一个队列；回执与工作区文件"></p>
+<p align="center">图 2. Stata Workbench Shared Session 的架构与技术路线</p>
+
+图 2 的每个方框都是 v0.1.3-rc.7.45 里真实的文件、端点或进程。颜色见图例（蓝色用户界面、青色 API 与接口、
+绿色中间层与客户端、橙色执行、紫色本地文件）。实线箭头是请求，虚线箭头是结果或读取。
+
+- **人（1、2 → 3 → 5 → 6 → 7）。** 编辑器命令和 Terminal 命令行交给扩展宿主
+  （`dist/extension.js`）里的执行控制。它维护一个队列，跟踪忙碌和就绪状态，保存运行前
+  checkpoint，处理 soft Stop、强制重置和恢复。MCP 客户端用 `uvx` 启动 `mcp-stata` 1.26.1
+  （配 `mcp<2`），经 stdio 与它通信；`mcp-stata` 通过 `pystata` 驱动有许可的 Stata。
+- **agent（8 → 4 → 3）。** 发送之前，`tools/shared_stata.py` 用 `tools/verified_workbench.py`（9）
+  检查 bundle、监听方和 backend 是否一致、会话是否就绪；`mac_workbench.py` 和
+  `windows_workbench.py` 做平台相关的检查。然后它向 `127.0.0.1:17485` 上的 bridge 发一次
+  `POST /run-command`，bridge 把这次运行放进与人的运行相同的队列。
+- **结果。** 输出、返回码和图形回到 Terminal 和 Stata Graphs。agent 客户端从 bridge 拿到状态和
+  结果，并写一份回执（11）。
+- **文件（10）。** 运行读写工作区（`.do` 文件、数据、`out/` 图形）。Stata Graphs 打开已保存的
+  图形文件，不运行 Stata。
+
+bridge 只监听本机回环地址，不是远程或多用户服务。同一个 VSIX 用于 macOS 和 Windows。
+图 2、图 3 的可编辑 SVG 源文件在 `.github/assets/`。
+
+## 相关项目
+
+本项目派生自 tmonk/stata-workbench，同时与它、hanlulong/stata-mcp 和 Stata All in One（SAiO）
+争取同一批用户：在 VS Code 里用 Stata、也想让 AI agent 运行 Stata 的人。本仓库不是其中任何一个的
+GitHub fork。
+
+<p align="center"><img src="https://raw.githubusercontent.com/lzhs1995/stata-workbench-shared-session/7514315924c06bac5f11f69604e53b747fa0048d/.github/assets/related-projects.png" width="100%" alt="图 3：tmonk/stata-workbench 是代码来源；tmonk/mcp-stata 是 Stata 服务；hanlulong/stata-mcp 是设计对比；参考了 SAiO 的功能设计与 README 结构，未复制代码；四者是相互竞争的 VS Code 扩展"></p>
+<p align="center">图 3. 与同类项目的关系（2026-12-08 核对）</p>
+
+| 项目 | 关系 |
+| --- | --- |
+| [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench) | 代码来源。本项目是它在 AGPL-3.0-or-later 下的派生发行版，不是 GitHub fork。Stata Terminal、Data Browser、`stata-workbench.*` 命令和 `stataMcp.*` 设置都来自它 |
+| [tmonk/mcp-stata](https://github.com/tmonk/mcp-stata) | 本项目运行的 Stata 服务（经 `uvx` 运行 `mcp-stata` 1.26.1）；tmonk/stata-workbench 也用它 |
+| [hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp) | 设计对比，以及早期 Windows 对比脚本（[早期 Windows 工具](docs/LEGACY_WINDOWS.md)）。tmonk/stata-workbench 注明其中部分内容派生自它 |
+| [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one)（SAiO） | 参考其功能设计与 README 结构，未复制代码；本文的「功能」「架构」两节沿用它的版式 |
+
+tmonk/stata-workbench、hanlulong/stata-mcp 和 SAiO 都在 [NOTICE](NOTICE) 里致谢。
+
+### 相同点
+
+- 四者都是 VS Code 扩展，在编辑器里调用本机有许可的 Stata，运行整份 `.do` 文件或选中内容。
+- 都在 VS Code 里显示 Stata 输出，都有数据查看器，都能显示图形。
+- 都让 AI agent 运行 Stata：经 MCP（tmonk、hanlulong）、经独立的 AI Skill 服务（SAiO），
+  或经本项目的 bridge 客户端。
+- 本项目与 tmonk/stata-workbench 还共用 `mcp-stata` 后端、Terminal 和 Data Browser、
+  `stataMcp.*` 设置和 AGPL 许可证。
+
+### 不同点
+
+| | 本项目 | tmonk/stata-workbench | hanlulong/stata-mcp | SAiO |
+| --- | --- | --- | --- | --- |
+| 许可证 | AGPL-3.0-or-later | AGPL-3.0 | MIT | MIT |
+| GitHub 星标（2026-12-08） | 1 | 33 | 538 | 51 |
+| 安装 | GitHub Releases 的 VSIX（pre-release） | VS Code Marketplace、Open VSX | VS Code Marketplace、Open VSX、GitHub Releases | VS Code Marketplace、Open VSX、GitHub Releases |
+| 平台（按各自文档） | macOS、Windows 已测；Linux 未验证 | macOS、Windows、Linux | Windows、macOS、Linux | macOS、Windows；Linux 经 Remote-SSH（x86_64，仅 Embedded Console） |
+| Stata 后端 | 经 `uvx` 运行 `mcp-stata` 1.26.1（`pystata`） | 经 `uvx` 运行 `mcp-stata` | 扩展启动的 MCP 服务器（需要 `uv`） | Node.js worker 和加载 Stata 库的 C++ 插件 |
+| agent 怎样运行 Stata | `tools/shared_stata.py` → 本机回环 bridge → 编辑器里已打开的会话 | agent 的 MCP 客户端自己启动一个 stdio `mcp-stata` | 经 HTTP 连 `localhost:4000` 的 MCP；多会话模式（默认开启）让每个会话有自己的数据和宏 | AI Skill：运行时独立于扩展的 Rust 服务 |
+| 编辑器语言支持 | 无；需搭配 Stata 语言扩展 | 语法高亮 | 语法高亮 | 高亮、补全、悬停帮助、大纲 |
+| 数据查看器 | Data Browser | Data Browser（Apache Arrow） | 可用 `if` 筛选的 Data Viewer | Data Viewer；不开 Stata 也能打开 `.dta` |
+| 图形 | Terminal 缩略图和 Stata Graphs 面板 | 图形卡片 | VS Code 面板或浏览器 | 在 Embedded Console 里 |
+
+本项目多出来的：人和 agent 轮流使用的同一个可见会话、每次 agent 运行前的身份检查、每次调用一次
+POST、soft Stop、每次运行一份私有回执，并在 macOS 和 Windows 上用有许可的 Stata 测过
+（见[平台状态](#平台状态)）。
+
+本项目缺少的：编辑器语言功能（高亮、补全、大纲、悬停帮助）、Marketplace 或 Open VSX 条目、
+正式版、Linux 测试和并行会话。同一个 backend 的提交只能逐个执行。
+
+来源（2026-12-08 读取）：[tmonk/stata-workbench](https://github.com/tmonk/stata-workbench#readme)、
+[hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp#readme)、
+[SAiO](https://github.com/ZihaoVistonWang/stata-all-in-one#readme) 的 README、LICENSE 和仓库元数据，
+以及 SAiO 的[架构说明](https://github.com/ZihaoVistonWang/stata-all-in-one/blob/main/architecture/ARCHITECTURE.md)。
+星标数会变。
 
 ## 平台状态
 
@@ -370,7 +500,9 @@ GitHub 把 `v0.1.1` 标为「Latest」，因为之后的版本都是 pre-release
 
 AGPL-3.0-or-later。派生自 [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench)。
 与 [hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp) 的设计对比在 [NOTICE](NOTICE)
-里致谢，不表示两者运行时可以互换。见 [LICENSE](LICENSE) 和 [SECURITY.md](SECURITY.md)。
+里致谢，不表示两者运行时可以互换。参考了 [SAiO](https://github.com/ZihaoVistonWang/stata-all-in-one)
+的功能设计与 README 结构，未复制代码，见[相关项目](#相关项目)。见 [LICENSE](LICENSE) 和
+[SECURITY.md](SECURITY.md)。
 
 发布渠道是 GitHub Releases。较早的 Open VSX 条目不是这个运行时，Visual Studio Marketplace
 上也没有发布。
