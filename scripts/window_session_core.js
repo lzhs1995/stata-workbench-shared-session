@@ -74,6 +74,15 @@ function configuredRuntimeRoot(configuration) {
 const PYTHON_NAME = /^python(?:3(?:\.\d+)?)?(?:\.exe)?$/i;
 const PACKAGE_SPEC = /^mcp-stata(?:[=@<>!~].*)?$/i;
 
+// These point the private interpreter at another installation (a stale
+// PYTHONPATH in a host mcp.json gave Windows r(3000)). Matched without case,
+// as Windows does; every other key the user set is kept.
+const INTERPRETER_REDIRECTS = new Set(["PYTHONPATH", "PYTHONHOME", "MCP_STATA_WORKER_ENTRY"]);
+
+function withoutInterpreterRedirects(env) {
+  return Object.fromEntries(Object.entries(env || {}).filter(([key]) => !INTERPRETER_REDIRECTS.has(key.toUpperCase())));
+}
+
 // Choose where this window's private runtime is copied from. Explicit choices
 // fail closed; a server command is only trusted in the standard venv form.
 function selectRuntimeSource({ windowRoot = null, config, env = {}, platform, home }) {
@@ -447,9 +456,12 @@ function createWindowSession(options = {}) {
         JSON.stringify(copied.pythonVersion) !== JSON.stringify(sourceIdentity.pythonVersion))
         throw failure("RUNTIME_ORIGIN_UNVERIFIED", "the private runtime's interpreter or package versions differ from its recorded source");
       checkOpen();
-      const childEnv = { ...(sourceConfig.env || {}), MCP_STATA_RUNTIME_ROOT: runtime,
+      // The backend is spawned with the extension host's environment underneath this one, so
+      // removing the keys is not enough: CPython ignores the empty values that override it.
+      const childEnv = { ...withoutInterpreterRedirects(sourceConfig.env), MCP_STATA_RUNTIME_ROOT: runtime,
         MCP_STATA_TEMP: dirs["mcp-temp"], TMPDIR: dirs.tmp, PYTHONPYCACHEPREFIX: dirs.pycache,
-        PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1", MCP_STATA_PACKAGE_SPEC: "mcp-stata==1.26.1" };
+        PYTHONDONTWRITEBYTECODE: "1", PYTHONNOUSERSITE: "1", PYTHONPATH: "", PYTHONHOME: "",
+        MCP_STATA_PACKAGE_SPEC: "mcp-stata==1.26.1" };
       if (platform === "win32") Object.assign(childEnv, { TEMP: dirs.tmp, TMP: dirs.tmp });
       const next = { command: runtimePython(runtime, platform), args: ["-m", "mcp_stata"], env: childEnv,
         configPath: path.join(dataDir, "mcp.json") };

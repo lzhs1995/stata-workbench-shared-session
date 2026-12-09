@@ -56,6 +56,24 @@ test("two ordinary windows share a workspace, not identities or mutable runtime"
   assert.equal(b.status().closing, false);
 });
 
+test("interpreter redirects from the host config or environment never reach the private runtime", async (t) => {
+  const f = fixture(t), patched = [];
+  const env = { ...f.env, PYTHONPATH: "/stale/site-packages", PYTHONHOME: "/stale" }, before = { ...env };
+  const session = createWindowSession({ ...f, env, patchRuntime: (input) => { patched.push(input.env); return { ok: true }; } });
+  const config = await session.prepare({ env: { PYTHONPATH: "/stale/a", PythonPath: "/stale/b", pythonhome: "/stale",
+    MCP_STATA_WORKER_ENTRY: "/stale/worker.py", STATA_PATH: "/Applications/StataNow", KEEP_ME: "1" } });
+  for (const written of [config.env, JSON.parse(fs.readFileSync(config.configPath, "utf8")).servers.mcp_stata.env, patched[0]]) {
+    const redirects = Object.keys(written).filter((key) => /^(pythonpath|pythonhome|mcp_stata_worker_entry)$/i.test(key));
+    assert.deepEqual(redirects.sort(), ["PYTHONHOME", "PYTHONPATH"], "only the neutral overrides remain");
+    assert.equal(written.PYTHONPATH, ""); assert.equal(written.PYTHONHOME, "");
+    assert.equal(written.STATA_PATH, "/Applications/StataNow"); assert.equal(written.KEEP_ME, "1");
+  }
+  // The bundle spawns with { ...hostEnv, ...config.env }; the empty values must win.
+  const spawned = { ...env, ...config.env };
+  assert.equal(spawned.PYTHONPATH, ""); assert.equal(spawned.PYTHONHOME, "");
+  assert.deepEqual(env, before, "parent environment untouched");
+});
+
 test("third starting engine refused; unknown cleanup keeps admission reserved", async (t) => {
   const f = fixture(t), a = createWindowSession(f), b = createWindowSession(f), c = createWindowSession(f);
   a.acquire(); b.acquire();

@@ -1,3 +1,7 @@
+## 0.2.2 in progress — hardening from the 0.2.1 Windows acceptance
+
+- A window's private runtime no longer inherits `PYTHONPATH`, `PYTHONHOME` or `MCP_STATA_WORKER_ENTRY` (matched without case) from the host `mcp.json`. The session config sets `PYTHONPATH` and `PYTHONHOME` to empty values, which CPython ignores, so copies inherited from the extension host's environment are overridden too. A stale `PYTHONPATH` in a user `mcp.json` caused the Windows `r(3000)` found during 0.2.1 acceptance. Other env keys from the host config are kept.
+
 ## 0.2.1 candidate — Stop follows the original workflow's execution
 
 - Agent Stop now matches the workflow's reserved HTTP request ID to the active request, then targets that request's Terminal run ID. A distinct Terminal ID no longer leaves the original active workflow indefinitely pending.
