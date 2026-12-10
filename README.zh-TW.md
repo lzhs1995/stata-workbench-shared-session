@@ -67,8 +67,8 @@ Next 是獨立預覽版，不會取代既有的研究工作階段。
 
 ## 功能
 
-<p align="center"><img src=".github/assets/features-overview.png" width="100%" alt="圖 1：macOS Retina @2x 全景實機畫面（Stata Workbench 共享工作階段 v0.2.1）——（1）左側 .do 編輯器開啟 panel_mediation_study.do，（2）中部 Stata Terminal 連續展示研究者第 1 棒基準迴歸儲存 m_base 與 Claude Code 第 2 棒在同一活記憶體中直接讀取 m_base 與 frame panel_study，（3）普通雙視窗狀態列 Stata · stata-f4a3bde7: ready，（4）活動 frame panel_study 的 Data Browser（1,200 列 × 8 變數），（5）由共享記憶體 e(b) 匯出的 Stata Graphs 邊際效應圖，（6）Claude Code 經 tools/workbench_agent.py 在同一工作階段接力執行，（7）只寫不跑的 Stata edit proposal 原生 Diff（Accept / Reject），以及（8）軟中斷 Stop 與防偽回執"></p>
-<p align="center">圖 1. Stata Workbench 共享工作階段在 macOS Retina (@2x) 下的全景實機工作台（合成縱向面板工作流）</p>
+<p align="center"><img src=".github/assets/features-overview.png" width="100%" alt="圖 1：Stata Workbench 共享工作階段 v0.2.1 在 macOS 上的真實視窗截圖合成，範例為 nlsw88 工資研究——（1）在 .do 編輯器裡 Run File（Cmd+Shift+D）；（2）Stata Terminal 保留同一份共享日誌，每張執行卡片顯示返回碼和耗時；（3）狀態列顯示工作階段的階段（ready、running、review edit）和 Stata: IDLE；（4）Data Browser 直接檢視記憶體中的資料，用 Stata 寫法篩選 union == 1 &amp; wage &gt; 10，並可選擇顯示哪些變數；（5）匯出到 graphs/ 的圖檔，以及依 Stata 圖名列出記憶體中全部圖形的 Stata Graphs 面板；（6）以 agent 名稱 Codex 經 tools/workbench_agent.py 提交的一棒在同一個 Stata 工作階段裡執行，直接把第 1 棒儲存的 m1、m2 交給 etable，無須 .dta 中轉；（7）agent 的修改以 Stata edit proposal diff 開啟，按 Accept 才寫入；（8）Terminal 裡的軟中斷 Stop 和狀態列的 Stata: KILL"></p>
+<p align="center">圖 1. Stata Workbench 共享工作階段 v0.2.1（macOS 真實視窗截圖合成；nlsw88 範例，Codex 一棒經 tools/workbench_agent.py 提交）</p>
 
 下面的編號與圖 1 對應。在目標一般 VS Code 視窗執行 **Stata: Start Shared Session** 後，人和 agent 輪流使用該視窗本機、有授權的 Stata 工作階段。
 
