@@ -138,6 +138,66 @@ const INVENTORY_END_AFTER = lines('    "if `__codex_gi_close_rc\' != 0 exit `__c
 const EXPORT_BEFORE = "()=>zg.runSelection(exportCode, {";
 const EXPORT_AFTER = "()=>zg.runSelection(" + SHELL + ".probeShell(exportCode), {";
 
+// Same-second redraws and the current graph (graph_delta_core.js).
+const DELTA = 'require("../scripts/graph_delta_core")';
+const GI_WRITE = String.raw`    "        file write ` + "`__codex_gi_fh'" + String.raw` \"` + "`__codex_gi_i'" + String.raw`\" _tab \"` + "`__codex_gi_name'" + String.raw`\" _tab \"` + "`__codex_gi_sig'" + String.raw`\" _n",`;
+const CLOCK_BEFORE = lines(GI_WRITE, '    "    }",', '    "}",', '    "local __codex_gi_rc = _rc",');
+const CLOCK_AFTER = lines(GI_WRITE, '    "    }",', "    " + DELTA + '.clockLine("__codex_gi_fh"),', '    "}",', '    "local __codex_gi_rc = _rc",');
+const PARSE_BEFORE = lines(
+  "    const seen = new Set();",
+  '    return (text ? text.replace(/\\r?\\n$/, "").split(/\\r?\\n/) : []).map((line, index) => {',
+  '      const parts = line.split("\\t");',
+  "      const sequence = Number(parts[0]);",
+  "      const graphName = parts[1];",
+  "      if (parts.length < 3 || sequence !== index + 1 || !graphName || seen.has(graphName)) {",
+  '        throw new Error("invalid graph inventory manifest");',
+  "      }",
+  "      seen.add(graphName);",
+  '      return { sequence, graphName, signature: parts.slice(2).join("\\t") };',
+  "    });",
+);
+const PARSE_AFTER = "    return " + DELTA + ".parseInventory(text);";
+const CHANGED_BEFORE = lines("    const changed = postInventory",
+  '      .filter((entry) => baselineMap.get(entry.graphName) !== (entry.signature || ""))');
+const CHANGED_AFTER = "    const changed = " + DELTA + ".changedGraphs(baseline, postInventory, __codexPreparedGraphRuns.get(runId))";
+const EXPORT_LINES_BEFORE = lines(
+  "    const exportLines = [",
+  "      'capture noisily {',",
+  "      '  local __codex_graph_dir \"' + stataDir.replace(/\"/g, '\"\"') + '\"',",
+  "    ];",
+  "    for (const entry of changed) {",
+  '      const sequence = String(entry.sequence).padStart(3, "0");',
+  "      const safeName = __codexGraphSafeFileName(entry.graphName);",
+  "      const exportPath = `${stataDir}/graph_${sequence}_${safeName}.svg`;",
+  "      exportLines.push(`  capture quietly graph display ${entry.graphName}`);",
+  '      exportLines.push(`  capture quietly graph export "${exportPath}", as(svg) replace`);',
+  "    }",
+  '    exportLines.push("}");',
+);
+const EXPORT_LINES_AFTER = lines(
+  "    const exportLines = " + DELTA + ".exportLines(changed.map((entry) => ({ graphName: entry.graphName,",
+  '      file: `${stataDir}/graph_${String(entry.sequence).padStart(3, "0")}_${__codexGraphSafeFileName(entry.graphName)}.svg` })),',
+  "      stataDir, postInventory.map((entry) => entry.graphName));",
+  '    exportLines.push("}");',
+);
+const ARTIFACT_BEFORE = lines(
+  "        label: `${entry.sequence}. ${entry.graphName}`,",
+  "        name: entry.graphName,",
+  "        sequence: entry.sequence,",
+  '        type: "graph",',
+  '        source: "manual-post-export"',
+);
+const ARTIFACT_AFTER = lines(
+  '        label: `${entry.sequence}. ${entry.graphName}` + (entry.unconfirmed ? " (unconfirmed: redrawn within the same second)" : ""),',
+  "        name: entry.graphName,",
+  "        sequence: entry.sequence,",
+  '        type: "graph",',
+  '        source: "manual-post-export",',
+  "        unconfirmed: !!entry.unconfirmed",
+);
+const MARK_BEFORE = '        lastGraphExportMode: "delta-export",';
+const MARK_AFTER = '        lastGraphExportMode: "delta-export",\n        unconfirmedGraphCount: artifacts.filter((artifact) => artifact.unconfirmed).length,';
+
 const PAIRS = [
   [INLINE_GATE_BEFORE, INLINE_GATE_AFTER],
   [RUNFILE_INLINE_A_BEFORE, RUNFILE_INLINE_A_AFTER],
@@ -147,6 +207,12 @@ const PAIRS = [
   [INVENTORY_START_BEFORE, INVENTORY_START_AFTER],
   [INVENTORY_END_BEFORE, INVENTORY_END_AFTER],
   [EXPORT_BEFORE, EXPORT_AFTER],
+  [CLOCK_BEFORE, CLOCK_AFTER],
+  [PARSE_BEFORE, PARSE_AFTER],
+  [CHANGED_BEFORE, CHANGED_AFTER],
+  [EXPORT_LINES_BEFORE, EXPORT_LINES_AFTER],
+  [ARTIFACT_BEFORE, ARTIFACT_AFTER],
+  [MARK_BEFORE, MARK_AFTER],
 ];
 
 function unique(source, text) {

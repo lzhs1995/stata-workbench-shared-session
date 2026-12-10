@@ -192,6 +192,10 @@ async function run(mode, expected, opts = {}) {
     assert.ok(capturedCode.indexOf("capture file close") < capturedCode.indexOf("_return restore"));
     assert.match(capturedCode, /capture noisily break \{/);
     assert.match(capturedCode, /tempname __codex_gi_r __codex_gi_fh/);
+    // 0.2.2 A1: the Stata clock is the last manifest row, written after the graph loop inside the guarded block.
+    const clockAt = capturedCode.indexOf('"#clock" _tab "`c(current_date)\' `c(current_time)\'" _n');
+    assert.ok(clockAt > capturedCode.lastIndexOf("file write `__codex_gi_fh' \"`__codex_gi_i'\"") &&
+      clockAt < capturedCode.indexOf("local __codex_gi_rc = _rc"), "inventory clock row follows the graph rows");
     console.log(JSON.stringify({ verdict: "PASS", cases, liveStata: false,
       components: ["bundle inventory", "bundle begin", "bundle bridge entry/catches", "bundle guard wrapper", "execution_guard.guardFixed", "bundle post-export"],
       bundleSha256: crypto.createHash("sha256").update(bundle).digest("hex") }));

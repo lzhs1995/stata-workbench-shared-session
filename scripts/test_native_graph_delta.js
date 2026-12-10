@@ -16,6 +16,7 @@ const walk = require("acorn-walk");
 const patch = require("./apply_native_graph_delta_patch");
 const later = require("./later_bundle_patches");
 const shell = require("./stata_probe_shell_core");
+const delta = require("./graph_delta_core");
 const fingerprint = require("./finalize_bundle_identity");
 
 const bundle = fs.readFileSync(path.join(__dirname, "..", "dist", "extension.js"), "utf8");
@@ -42,6 +43,7 @@ function declarations(source) {
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "native-graph-delta-"));
 const doFile = path.join(root, "two graphs.do");
+const SAME_SECOND = "10 Dec 2026 14:02:06";
 const doText = 'sysuse auto, clear\nscatter price mpg\nhistogram price\nregress price mpg\n';
 fs.writeFileSync(doFile, doText);
 
@@ -65,7 +67,7 @@ function sandbox(source) {
     __codexWriteVerifiedInlineSnapshot: (...args) => { calls.writes.push(args[4]); return { ok: false }; },
     __codexWriteVisibleBridgeGuardedDoFile: () => { calls.writes.push("guarded"); return null; },
     __codexWriteActivatedGraphExportDoFile: () => { calls.writes.push("activated"); return null; },
-    __codexCaptureGraphInventory: async () => [{ graphName: "Graph", signature: "after" }],
+    __codexCaptureGraphInventory: async () => [{ graphName: "Graph", signature: context.__postSignature || "after" }],
     __codexGuardWrap: async (policy, runId, work) => work(),
     __codexExecGuardRef: { POLICY: { SHORT_INTERNAL: "SHORT_INTERNAL" } },
     __codexRouteArtifactsSafe: (runId, artifacts) => calls.artifacts.push(...artifacts),
@@ -86,7 +88,12 @@ async function exercise(source) {
   const selection = run(`__codexPrepareGraphRunCode(${JSON.stringify(doText)}, "run-s", "manual-selection", ${JSON.stringify(root)})`);
   const humanFile = run(`__codexPrepareHumanFileGraphRun(${JSON.stringify(doFile)}, "run-f", ${JSON.stringify(root)})`);
   await run(`__codexExportCurrentGraphsForPanel("run-x", ${JSON.stringify(root)})`);
-  return { ...s, selection, humanFile, exportCode: s.calls.runSelection[0] };
+  const errors = [...s.calls.errors];
+  // A graph redrawn within the baseline's second keeps its signature.
+  s.context.__postSignature = SAME_SECOND + " ";
+  s.context.__codexGraphRunBaselines.set("run-y", delta.parseInventory(`1\tGraph\t${SAME_SECOND} \n#clock\t${SAME_SECOND}\n`));
+  await run(`__codexExportCurrentGraphsForPanel("run-y", ${JSON.stringify(root)})`);
+  return { ...s, errors, selection, humanFile, exportCode: s.calls.runSelection[0], collision: s.calls.artifacts.slice(1) };
 }
 
 (async () => {
@@ -107,7 +114,7 @@ async function exercise(source) {
 
     const now = await exercise(bundle);
     const before = await exercise(reverted);
-    assert.deepEqual([now.calls.errors, before.calls.errors], [[], []], "no preparation fell into its catch");
+    assert.deepEqual([now.errors, before.errors], [[], []], "no preparation fell into its catch");
 
     // Run Selection: user code is not instrumented; one baseline and a delta export follow.
     assert.equal(now.selection.mode, "native-delta-export");
@@ -125,14 +132,23 @@ async function exercise(source) {
     assert.match(before.humanFile.code, /^do "[^"]+"\n\ncapture noisily \{[\s\S]*graph dir, memory/);
     assert.ok(before.calls.instrument.length > 0, "negative control: previous bundle instrumented the file");
 
-    // Post-run export runs in the rc-transparent probe shell and still delivers the graph.
+    // Post-run export runs in the rc-transparent probe shell, puts the current
+    // graph back, and still delivers the graph.
     assert.ok(shell.isTransparent(now.exportCode), "export restores the entry rc");
     const exportRoot = code => code.replace(/[^"]*codex-manual-graphs-[^"/]+/g, "<export-root>");
-    assert.equal(exportRoot(now.exportCode), shell.probeShell(exportRoot(before.exportCode)), "same export, only wrapped");
+    const expected = shell.probeShell([...delta.exportLines([{ graphName: "Graph", file: "<export-root>/graph_001_Graph.svg" }],
+      "<export-root>", ["Graph"]), "}"].join("\n"));
+    assert.equal(exportRoot(now.exportCode), expected, "graph_delta_core export body in the probe shell");
+    assert.ok(!before.exportCode.includes("checksum"), "negative control: previous export left the last exported graph current");
     assert.ok(now.exportCode.indexOf("_return hold") < now.exportCode.indexOf("graph display Graph"));
     assert.ok(now.exportCode.indexOf("graph export") < now.exportCode.indexOf("_return restore"));
     assert.ok(!shell.isTransparent(before.exportCode), "negative control: previous export reset _rc/r()");
-    assert.deepEqual([now.calls.artifacts.length, before.calls.artifacts.length], [1, 1]);
+    assert.deepEqual([now.calls.artifacts.length, before.calls.artifacts.length], [2, 1]);
+    assert.equal(now.calls.artifacts[0].label, "1. Graph");
+    // Same-second redraw: exported and labelled, where the previous bundle dropped it as old.
+    assert.deepEqual(now.collision.map(a => [a.label, a.unconfirmed]), [["1. Graph (unconfirmed: redrawn within the same second)", true]]);
+    assert.equal(now.calls.marks.at(-1).unconfirmedGraphCount, 1);
+    assert.deepEqual(before.collision, [], "negative control: previous bundle exported nothing");
 
     console.log(JSON.stringify({ verdict: "PASS", bundleSha256: digest(bundle), revertedSha256: digest(reverted),
       realBundleFunctions: NAMES.filter(name => name !== "__codexBuildRunFileGraphExportCode"),

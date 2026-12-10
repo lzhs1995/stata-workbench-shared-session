@@ -91,6 +91,21 @@ async function extractRuntime(destination) {
       + "require(" + JSON.stringify(path.join(temporary, "extension/scripts/stop_checkpoint_core.js")) + ");"
       + "process.stdout.write('PROBE_SHELL_REQUIRE_OK');";
     assert.equal(cp.execFileSync(process.execPath, ["-e", shellProbe], probeOptions), "PROBE_SHELL_REQUIRE_OK");
+    const deltaEntry = path.join(temporary, "extension/scripts/graph_delta_core.js");
+    assert.deepEqual(fs.readFileSync(deltaEntry), fs.readFileSync(path.join(root, "scripts/graph_delta_core.js")),
+      "Packaged graph delta helper must match the reviewed source bytes");
+    const deltaCall = 'require("../scripts/graph_delta_core").parseInventory(text)';
+    assert.equal(bundle.split("return " + deltaCall + ";").length, 2, "Actual packaged graph inventory parses through the helper once");
+    for (const call of ['require("../scripts/graph_delta_core").clockLine("__codex_gi_fh")',
+      'require("../scripts/graph_delta_core").changedGraphs(baseline, postInventory, __codexPreparedGraphRuns.get(runId))',
+      'require("../scripts/graph_delta_core").exportLines(changed.map(']) {
+      assert.equal(bundle.split(call).length, 2, "Actual packaged graph delta call appears once: " + call);
+    }
+    const deltaProbe = "const assert=require('node:assert/strict'),vm=require('node:vm');"
+      + "const loader=require('node:module').createRequire(" + JSON.stringify(path.join(temporary, "extension/dist/extension.js")) + ");"
+      + "const parsed=vm.runInNewContext(" + JSON.stringify(deltaCall) + ",{require:loader,text:'1\\tGraph\\ts \\n#clock\\ts\\n'});"
+      + "assert.equal(parsed.length,1);assert.equal(parsed.stataClock,'s');process.stdout.write('GRAPH_DELTA_REQUIRE_OK');";
+    assert.equal(cp.execFileSync(process.execPath, ["-e", deltaProbe], probeOptions), "GRAPH_DELTA_REQUIRE_OK");
     const entry = path.join(temporary, "extension/scripts/mcp_stata_runtime_patch.js");
     const probe = "const p=require(" + JSON.stringify(entry) +
       ");if(typeof p.patchRuntime!=='function')throw Error('runtime entry missing');process.stdout.write('RUNTIME_REQUIRE_OK');";
@@ -114,12 +129,16 @@ async function extractRuntime(destination) {
     fs.unlinkSync(shellEntry);
     assert.throws(() => cp.execFileSync(process.execPath, ["-e", shellProbe], probeOptions),
       error => /MODULE_NOT_FOUND/.test(String(error.stderr)));
+    fs.unlinkSync(deltaEntry);
+    assert.throws(() => cp.execFileSync(process.execPath, ["-e", deltaProbe], probeOptions),
+      error => /MODULE_NOT_FOUND/.test(String(error.stderr)));
     console.log(JSON.stringify({ verdict: "PASS", actualVsix: vsix,
       actualRuntimeRequire: true, missingResourceNegativeControl: true,
       nativeAdmissionModuleRequire: true, nativeDeactivationFragment: true,
       missingNativeModuleNegativeControl: true, privateEnvironmentModuleRequire: true,
       actualPrivateEnvironmentInitialization: true, missingPrivateEnvironmentNegativeControl: true,
       actualColdCancelRequire: true, missingColdCancelNegativeControl: true,
-      actualProbeShellRequire: true, missingProbeShellNegativeControl: true, nativeVerified: false }));
+      actualProbeShellRequire: true, missingProbeShellNegativeControl: true,
+      actualGraphDeltaRequire: true, missingGraphDeltaNegativeControl: true, nativeVerified: false }));
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 })().catch(error => { console.error(error.stack || error); process.exitCode = 1; });

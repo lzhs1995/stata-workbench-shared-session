@@ -22,6 +22,8 @@ const commands = ["node scripts/audit_candidate_readonly.js", "node --check scri
   "node scripts/test_stata_probe_shell_core.js",
   "node --check scripts/apply_native_graph_delta_patch.js",
   "node scripts/test_native_graph_delta.js",
+  "node --check scripts/graph_delta_core.js",
+  "node scripts/test_graph_delta_core.js",
   "node scripts/test_edit_proposal_patch.js",
   "node --test scripts/test_window_session_core.js",
   "node --test scripts/test_runtime_copy_reservation.js",
