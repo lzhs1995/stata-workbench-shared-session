@@ -67,8 +67,8 @@
 
 ## 功能
 
-<p align="center"><img src=".github/assets/features-overview.png" width="100%" alt="图 1：macOS Retina @2x 全景实机画面（Stata Workbench 共享会话 v0.2.1）——（1）左侧 .do 编辑器打开 panel_mediation_study.do，（2）中部 Stata Terminal 连续展示研究者第 1 棒基准回归存储 m_base 与 Claude Code 第 2 棒在同一活内存中直接读取 m_base 和 frame panel_study，（3）普通双窗口状态栏 Stata · stata-f4a3bde7: ready，（4）活动 frame panel_study 的 Data Browser（1,200 行 × 8 变量），（5）由共享内存 e(b) 导出的 Stata Graphs 边际效应图，（6）Claude Code 经 tools/workbench_agent.py 在同一会话接力运行，（7）只写不跑的 Stata edit proposal 原生 Diff（Accept / Reject），以及（8）软中断 Stop 与防伪回执"></p>
-<p align="center">图 1. Stata Workbench 共享会话在 macOS Retina (@2x) 下的全景实机工作台（合成纵向面板工作流）</p>
+<p align="center"><img src=".github/assets/features-overview.png" width="100%" alt="图 1：Stata Workbench 共享会话 v0.2.1 在 macOS 上的真实窗口截图合成，示例为 nlsw88 工资研究——（1）在 .do 编辑器里 Run File（Cmd+Shift+D）；（2）Stata Terminal 保留同一份共享日志，每张运行卡片显示返回码和耗时；（3）状态栏显示会话阶段（ready、running、review edit）和 Stata: IDLE；（4）Data Browser 直接查看内存中的数据，用 Stata 写法筛选 union == 1 &amp; wage &gt; 10，并可选择显示哪些变量；（5）导出到 graphs/ 的图形文件，以及按 Stata 图名列出内存中全部图形的 Stata Graphs 面板；（6）以 agent 名称 Codex 经 tools/workbench_agent.py 提交的一棒在同一个 Stata 会话里运行，直接把第 1 棒存储的 m1、m2 交给 etable，无须 .dta 中转；（7）agent 的修改以 Stata edit proposal diff 打开，点 Accept 才写入；（8）Terminal 里的软中断 Stop 和状态栏的 Stata: KILL"></p>
+<p align="center">图 1. Stata Workbench 共享会话 v0.2.1（macOS 真实窗口截图合成；nlsw88 示例，Codex 一棒经 tools/workbench_agent.py 提交）</p>
 
 下面的编号与图 1 对应。在目标普通 VS Code 窗口执行 **Stata: Start Shared Session** 后，人与 AI agent 即可轮流使用该窗口的本机 Stata 会话。
 
