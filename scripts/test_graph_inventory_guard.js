@@ -12,6 +12,8 @@ const walk = require("acorn-walk");
 const guard = require("./execution_guard");
 const patch = require("./apply_graph_inventory_guard_patch");
 const preRun = require("./apply_bridge_prerun_failure_patch");
+const nativeDelta = require("./apply_native_graph_delta_patch");
+const probeShell = require("./stata_probe_shell_core");
 
 const bundle = fs.readFileSync(path.join(__dirname, "..", "dist/extension.js"), "utf8");
 const declarations = new Map();
@@ -178,11 +180,14 @@ async function run(mode, expected, opts = {}) {
       ["duplicate", 500], ["timeout", 504], ["drain-failed", 503],
     ]) await run(mode, expected);
     await run("stata-error", 200, { post: true });
-    assert.equal(patch.patchBundle(bundle), bundle, "byte idempotence");
-    assert.equal(preRun.patchBundle(bundle), bundle, "previous patch still composes");
-    assert.throws(() => patch.patchBundle(bundle.replace("timeoutMs:30000});\n    if (!result", "timeoutMs:20000});\n    if (!result")), /modified/);
-    assert.throws(() => patch.patchBundle(bundle + declarations.get("__codexCaptureGraphInventory")), /ambiguous/);
-    assert.match(capturedCode, /^nobreak \{/);
+    // 0.2.2 A1 wraps the probe in the rc-transparent shell; the inventory layer owns the bundle under it.
+    const base = nativeDelta.revertBundle(bundle, { finalize: false });
+    assert.equal(patch.patchBundle(base, { finalize: false }), base, "byte idempotence");
+    assert.equal(preRun.patchBundle(base, { finalize: false }), base, "previous patch still composes");
+    assert.throws(() => patch.patchBundle(base.replace("timeoutMs:30000});\n    if (!result", "timeoutMs:20000});\n    if (!result")), /modified/);
+    assert.throws(() => patch.patchBundle(base + declarations.get("__codexCaptureGraphInventory")), /ambiguous/);
+    assert.ok(probeShell.isTransparent(capturedCode), "inventory probe keeps the entry rc");
+    assert.match(capturedCode, /^local __wb_probe_rc0 = _rc\nnobreak \{/);
     assert.ok(capturedCode.indexOf("_return hold") < capturedCode.indexOf("graph dir"));
     assert.ok(capturedCode.indexOf("capture file close") < capturedCode.indexOf("_return restore"));
     assert.match(capturedCode, /capture noisily break \{/);

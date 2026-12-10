@@ -45,7 +45,7 @@ const suffix = `\ndisplay as text "${marker}"\n`;
 let cases = 0;
 
 function execute(code, options = {}) {
-  const calls = { fileRunner: [], instrument: [], errors: [] };
+  const calls = { fileRunner: [], nativeDo: [], instrument: [], errors: [] };
   const context = {
     __code: code, __run: "fixture", __cwd: root, JA: fs, rg: path,
     process: { cwd: () => root }, __codexPreparedGraphRuns: new Map(),
@@ -75,6 +75,10 @@ function execute(code, options = {}) {
       + bridge + "\n__code").runInContext(context);
   } else script.runInContext(context);
   assert.deepEqual(calls.errors, [], "fixture must not pass via preparation catch fallback");
+  // 0.2.2 A1: Run File runs the file itself natively and exports graphs after it.
+  for (const prepared of context.__codexPreparedGraphRuns.values()) {
+    if (prepared.source === "human-file" && prepared.mode === "native-delta-export") calls.nativeDo.push(prepared.code);
+  }
   return { code: context.__code, calls };
 }
 
@@ -106,17 +110,20 @@ try {
     for (const input of preserved) {
       const result = execute(input);
       assert.deepEqual(result.calls.fileRunner, [], input);
+      assert.deepEqual(result.calls.nativeDo, [], input);
       assert.equal(result.code, input.trimEnd() + suffix, input);
       cases++;
     }
     for (const input of [`do "${file}"`, ` \tDO "${file}"\r\n`, `\n do "${file}"\n\n`]) {
       const result = execute(input);
-      assert.deepEqual(result.calls.fileRunner, [file], input);
+      assert.deepEqual(result.calls.fileRunner, [], input);
+      assert.deepEqual(result.calls.nativeDo, [`do "${file}"`], input);
       assert.equal(result.code, `do "${file}"` + suffix);
       cases++;
     }
     const noHuman = execute(`do "${file}"`, { noHuman: true });
     assert.deepEqual(noHuman.calls.fileRunner, []);
+    assert.deepEqual(noHuman.calls.nativeDo, []);
     assert.equal(noHuman.code, `do "${file}"` + suffix);
     cases++;
 

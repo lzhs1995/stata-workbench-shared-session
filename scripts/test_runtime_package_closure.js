@@ -77,6 +77,20 @@ async function extractRuntime(destination) {
       + "assert.equal(vm.runInNewContext(" + JSON.stringify(coldCall)
       + ",{require:loader,zg:{},__reason:'package boundary'}),null);process.stdout.write('COLD_CANCEL_REQUIRE_OK');";
     assert.equal(cp.execFileSync(process.execPath, ["-e", coldProbe], probeOptions), "COLD_CANCEL_REQUIRE_OK");
+    const shellEntry = path.join(temporary, "extension/scripts/stata_probe_shell_core.js");
+    assert.deepEqual(fs.readFileSync(shellEntry), fs.readFileSync(path.join(root, "scripts/stata_probe_shell_core.js")),
+      "Packaged probe shell must match the reviewed source bytes");
+    const shellCall = 'require("../scripts/stata_probe_shell_core").probeShell(exportCode)';
+    assert.equal(bundle.split(shellCall).length, 2, "Actual packaged graph export calls the probe shell once");
+    assert.equal(bundle.split('const probeCode = require("../scripts/stata_probe_shell_core").rcTransparent([').length, 2,
+      "Actual packaged graph inventory calls the probe shell once");
+    // The bundle's call and the Stop checkpoint module (extension-root require) both resolve the packaged shell.
+    const shellProbe = "const assert=require('node:assert/strict'),vm=require('node:vm');"
+      + "const loader=require('node:module').createRequire(" + JSON.stringify(path.join(temporary, "extension/dist/extension.js")) + ");"
+      + "assert.match(vm.runInNewContext(" + JSON.stringify(shellCall) + ",{require:loader,exportCode:'display 1'}),/^nobreak \\{[\\s\\S]*\\nlocal __wb_probe_rc0\\n$/);"
+      + "require(" + JSON.stringify(path.join(temporary, "extension/scripts/stop_checkpoint_core.js")) + ");"
+      + "process.stdout.write('PROBE_SHELL_REQUIRE_OK');";
+    assert.equal(cp.execFileSync(process.execPath, ["-e", shellProbe], probeOptions), "PROBE_SHELL_REQUIRE_OK");
     const entry = path.join(temporary, "extension/scripts/mcp_stata_runtime_patch.js");
     const probe = "const p=require(" + JSON.stringify(entry) +
       ");if(typeof p.patchRuntime!=='function')throw Error('runtime entry missing');process.stdout.write('RUNTIME_REQUIRE_OK');";
@@ -97,11 +111,15 @@ async function extractRuntime(destination) {
     fs.unlinkSync(coldEntry);
     assert.throws(() => cp.execFileSync(process.execPath, ["-e", coldProbe], probeOptions),
       error => /MODULE_NOT_FOUND/.test(String(error.stderr)));
+    fs.unlinkSync(shellEntry);
+    assert.throws(() => cp.execFileSync(process.execPath, ["-e", shellProbe], probeOptions),
+      error => /MODULE_NOT_FOUND/.test(String(error.stderr)));
     console.log(JSON.stringify({ verdict: "PASS", actualVsix: vsix,
       actualRuntimeRequire: true, missingResourceNegativeControl: true,
       nativeAdmissionModuleRequire: true, nativeDeactivationFragment: true,
       missingNativeModuleNegativeControl: true, privateEnvironmentModuleRequire: true,
       actualPrivateEnvironmentInitialization: true, missingPrivateEnvironmentNegativeControl: true,
-      actualColdCancelRequire: true, missingColdCancelNegativeControl: true, nativeVerified: false }));
+      actualColdCancelRequire: true, missingColdCancelNegativeControl: true,
+      actualProbeShellRequire: true, missingProbeShellNegativeControl: true, nativeVerified: false }));
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 })().catch(error => { console.error(error.stack || error); process.exitCode = 1; });

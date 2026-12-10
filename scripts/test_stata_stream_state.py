@@ -94,19 +94,27 @@ class Model:
     def run(self, code, **kwargs):
         self.calls.append(code)
         captured = code.startswith("capture noisily {")
+        # Measured on StataNow 19.5 (lead-20261208/v022-a2-rc-calibration-20261210):
+        # a failing statement ends the captured block with its rc; a completed
+        # block leaves _rc 0 even after an inner capture set c(rc).
+        skipping, block_rc = False, 0
         for raw in code.splitlines():
             line = raw.strip()
-            if not line or line in ("nobreak {", "capture noisily {", "noisily {", "}"):
+            if captured and line.startswith("scalar _wb_rc_"):
+                skipping, self.rc = False, block_rc
+            if skipping or not line or line in ("nobreak {", "capture noisily {", "noisily {", "}"):
                 continue
             if line.startswith("USER"):
                 self.seen.append((dict(self.r), self.more, self.trace, self.rc, os.getcwd()))
                 if "KEEP" not in line:
                     self.r = {"N": 73, "names": "用户结果"}
-                self.rc = 459 if "FAIL" in line else 1 if "BREAK" in line else 0
+                self.rc = 459 if "FAIL" in line else 1 if "BREAK" in line else 111 if "CAPTURED" in line else 0
                 if "BREAK" in line:
                     raise KeyboardInterrupt("interrupt")
                 if "FAIL" in line and not captured:
                     raise RuntimeError("r(459)")
+                if captured and ("FAIL" in line or "EXIT" in line):
+                    skipping, block_rc = True, self.rc
             elif "_return hold " in line:
                 name = line.split()[-1]
                 if self.fail == "entry_hold" and name.startswith("_wb_in_"):
@@ -154,6 +162,7 @@ class Model:
 
 
 new, old = worker(sources["candidate"]), worker(sources["original"])
+previous = worker(sources["previous"])
 cases = []
 for more in ("on", "off"):
     for command in ("USER", "USER\n// ignored", "USER KEEP", "USER FAIL"):
@@ -213,6 +222,23 @@ except KeyboardInterrupt:
     assert m.r == {"N": 73, "names": "用户结果"} and not m.holders
     assert m.rc == 1
 cases.append("python-interruption-finally")
+
+# Native c(rc) after a multi-line run: a trailing capture survives to the next
+# run while the response reports the completed block; a failure wins; an early
+# exit falls back to the block rc. The 0.2.1 worker lost the trailing capture.
+for command, response_rc, session_rc in (("USER\n\nUSER CAPTURED", 0, 111),
+                                         ("USER CAPTURED\n\nUSER FAIL", 459, 459),
+                                         ("USER CAPTURED\n\nUSER EXIT\n\nUSER", 0, 0)):
+    m = Model(new)
+    rc, exc = m.invoke(command)
+    assert (rc, exc, m.rc) == (response_rc, None, session_rc), (command, rc, exc, m.rc)
+    assert m.scalars == {"_mcp_rc": 12345} and not m.holders
+    assert m.r == {"N": 73, "names": "用户结果"}
+    cases.append("session-rc:" + repr(command))
+m = Model(previous)
+rc, exc = m.invoke("USER\n\nUSER CAPTURED")
+assert (rc, exc, m.rc) == (0, None, 0)
+cases.append("previous-worker-loses-trailing-capture")
 
 m = Model(old)
 m.invoke()

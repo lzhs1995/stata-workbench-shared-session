@@ -307,12 +307,16 @@ const throws = (fn, re, msg) => assert.throws(fn, re, msg);
   const GEN = require("./gen_callsite_manifest_v4.js");
   const AST_E = require("./ast_reachability_gate.js");
 
-  t("E.1 最终 dist 的 deadBranchRanges 是 5 个**非空**区间，字段为数字 start/end/testStart", () => {
+  // 0.2.2 A1 以 `if (false && …)` 关掉 Run Selection 与 Run File 的两个逐图 inline snapshot 分支：5 → 7
+  t("E.1 最终 dist 的 deadBranchRanges 是 7 个**非空**区间，字段为数字 start/end/testStart", () => {
     const src = fs.readFileSync(path.join(__dirname, "..", "dist", "extension.js"), "utf8");
     const m = GEN.buildManifest(src);
     const rs = m.reachability.deadBranchRanges;
-    assert.strictEqual(m.reachability.deadBranchCount, 5, "死分支区域数不是 5");
-    assert.strictEqual(rs.length, 5, "区间数组长度不是 5");
+    assert.strictEqual(m.reachability.deadBranchCount, 7, "死分支区域数不是 7");
+    assert.strictEqual(rs.length, 7, "区间数组长度不是 7");
+    const a1 = require("./apply_native_graph_delta_patch.js").PAIRS.slice(0, 2).map(([, after]) => src.indexOf(after));
+    assert.ok(a1.every((at) => at >= 0 && rs.some((r) => r.testStart === at + "    if (".length)),
+      "A1 关掉的两个 inline snapshot 分支不在死区间内");
     rs.forEach((r, i) => {
       // 旧实现在这里给出 {}，JSON 里五个空对象 —— 看着像证据，其实什么都没说
       assert.notDeepStrictEqual(r, {}, `deadBranchRanges[${i}] 是空对象（bodyStart/bodyEnd 幽灵字段复发）`);
@@ -345,7 +349,7 @@ const throws = (fn, re, msg) => assert.throws(fn, re, msg);
         .some((r) => c.charOffset >= r.start && c.charOffset < r.end);
       assert.ok(inSome, `#${c.n} 判为不可达却不在任何死区间内（证据自相矛盾）`);
     }
-    // 5 个区域里只有 2 个含 runSelection —— 这两个数不该被混为一谈
+    // 7 个区域里只有 2 个含 runSelection —— 这两个数不该被混为一谈
     const withCall = m.reachability.deadBranchRanges.filter((r) =>
       m.callsites.some((c) => c.charOffset >= r.start && c.charOffset < r.end)).length;
     assert.strictEqual(withCall, 2, "含 runSelection 的死区间不是 2 个");

@@ -947,9 +947,14 @@ const REQUIRED_MARKERS = [
     marker: "__codexPreparedHumanFileRun",
   },
   {
-    key: "humanFilePostDoGraphExportMode",
-    label: "human Run File graph export avoids source rewrite",
-    marker: "human-file-post-do-export",
+    key: "humanFileNativeDeltaGraphExport",
+    label: "human Run File runs the do-file as written, then one post-run delta export",
+    marker: "human-file-native-delta",
+  },
+  {
+    key: "nativeGraphDeltaAllSources",
+    label: "every run source shares one silent graph baseline and rc-transparent delta export",
+    marker: "Workbench 0.2.2 A1: one silent graph baseline and post-run delta export for every source",
   },
   {
     key: "humanFileInlineSnapshotTempDo",

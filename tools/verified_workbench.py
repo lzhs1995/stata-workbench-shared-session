@@ -25,7 +25,7 @@ except ValueError:
     PORT = 0  # Doctor can report the bad setting before any connection or launch.
 CODE_CLI = host.default_code()
 VERSION = "0.2.1"
-BUNDLE_SHA256 = "17b49381467c3ff1b7acfa41b39e15cf551c546567911096cac71c6c16271d36"
+BUNDLE_SHA256 = "c6d47296a3b7f0fb493bcfd68bd60daa8bbd36e7076979ff20b3ace09c50fa86"
 PINS = {
     WORK / "dist/extension.js": BUNDLE_SHA256,
 }

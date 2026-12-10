@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+"use strict";
+// Workbench 0.2.2 A1+A2. Every run source (Run Selection, Run File, visible
+// bridge, terminal input) takes the same silent graph baseline before the run
+// and one delta export after it. Nothing is inserted into user code, so an
+// unnamed graph replaces the previous one exactly like the native Graph
+// window, and Run File no longer appends a post-do export tail that reset
+// _rc/r() and re-exported graphs from earlier runs. The inventory and export
+// probes run inside the shared probe shell (stata_probe_shell_core.js) and
+// leave the user's _rc and r() as the user run left them.
+const fs = require("node:fs");
+const path = require("node:path");
+const fingerprint = require("./finalize_bundle_identity");
+const MARKER = "/* Workbench 0.2.2 A1: one silent graph baseline and post-run delta export for every source */";
+const SHELL = 'require("../scripts/stata_probe_shell_core")';
+const lines = (...items) => items.join("\n");
+
+// Run Selection, the visible bridge and the Run File fallback no longer
+// instrument code per graph statement.
+const INLINE_GATE_BEFORE = "    if (trimmed && includeGraphs && isGraphSnapshotSource && !suppressInlineSnapshot) {";
+const INLINE_GATE_AFTER = "    if (false && trimmed && includeGraphs && isGraphSnapshotSource && !suppressInlineSnapshot) {" + MARKER;
+// Run File: the retained inline snapshot branch is off, and the inline
+// fallback is not prepared at all (no instrumented temp copy is written).
+const RUNFILE_INLINE_A_BEFORE = String.raw`    if (!/^\s*#delimit\s+;/im.test(sourceText) && !__codexIsComplexManualSelection(sourceText)) {/* codex patch v7.93`;
+const RUNFILE_INLINE_A_AFTER = String.raw`    if (false && !/^\s*#delimit\s+;/im.test(sourceText) && !__codexIsComplexManualSelection(sourceText)) {/* codex patch v7.93`;
+const RUNFILE_INLINE_B_BEFORE = '    const graphPrepared = __codexPrepareGraphRunCode(__codexHumanFileFallbackSourceText, runId, "human-file", cwd);';
+const RUNFILE_INLINE_B_AFTER = "    const graphPrepared = null;";
+
+const GRAPH_COMMAND_COUNT = String.raw`    const graphCommandCount = (__codexRunFileSourceText.match(/^\s*(twoway|scatter|line|connected|area|histogram|kdensity|coefplot|graph\s+(twoway|combine|bar|box|dot|matrix|pie|hbar|heatmap))\b/img) || []).length;`;
+const HAS_DOCUMENT_OUTPUT = String.raw`      hasDocumentOutput: /\bputdocx\b|\bputpdf\b|\bputexcel\b|\bp_tdocx\b/i.test(sourceText),`;
+// Run File runs the (possibly named-graph-activated) do-file unmodified.
+const RUNFILE_EXPORT_BEFORE = lines(
+  "    const runFileExport = __codexBuildRunFileGraphExportCode(__codexHumanFileRunPath, runId);",
+  GRAPH_COMMAND_COUNT,
+  "    const prepared = {",
+  "      runId,",
+  '      source: "human-file",',
+  "      cwd: cwd || null,",
+  '      mode: "inline-snapshot",',
+  "      captureBaseline: false,",
+  "      graphCommandCount,",
+  "      snapshotRoot: runFileExport.snapshotRoot,",
+  "      manifestPath: runFileExport.manifestPath,",
+  "      completionMarker: null,",
+  "      sourceRewriteDisabled: true,",
+  '      sourceRewriteScope: "human-file-post-do-export",',
+  "      startedAt,",
+  "      prepareMs: Date.now() - startedAt,",
+  HAS_DOCUMENT_OUTPUT,
+  "      code: runFileExport.code",
+  "    };",
+  "    if (runId) __codexPreparedGraphRuns.set(runId, prepared);",
+  "    __codexGraphMark({",
+  '      lastGraphExportMode: "human-file-post-do-export",',
+  "      lastGraphPrepareMs: prepared.prepareMs,",
+  "      lastSnapshotManifestPath: prepared.manifestPath,",
+  '      lastBatchSource: "human-file-post-do-export-prepared",',
+  "      sourceRewriteDisabled: true,",
+  '      sourceRewriteScope: "human-file-post-do-export",',
+  '      lastGraphCaptureOwner: "workbench-helper-runfile-post-do-export",',
+);
+const RUNFILE_EXPORT_AFTER = lines(
+  "    const runFileCode = 'do \"' + __codexStataString(__codexHumanFileRunPath) + '\"';",
+  GRAPH_COMMAND_COUNT,
+  "    const prepared = {",
+  "      runId,",
+  '      source: "human-file",',
+  "      cwd: cwd || null,",
+  '      mode: "native-delta-export",',
+  "      captureBaseline: true,",
+  "      graphCommandCount,",
+  "      snapshotRoot: null,",
+  "      manifestPath: null,",
+  "      completionMarker: null,",
+  "      sourceRewriteDisabled: true,",
+  '      sourceRewriteScope: "human-file-native-delta",',
+  "      startedAt,",
+  "      prepareMs: Date.now() - startedAt,",
+  HAS_DOCUMENT_OUTPUT,
+  "      code: runFileCode",
+  "    };",
+  "    if (runId) __codexPreparedGraphRuns.set(runId, prepared);",
+  "    __codexGraphMark({",
+  '      lastGraphExportMode: "human-file-native-delta",',
+  "      lastGraphPrepareMs: prepared.prepareMs,",
+  "      lastSnapshotManifestPath: null,",
+  '      lastBatchSource: "human-file-native-delta-prepared",',
+  "      sourceRewriteDisabled: true,",
+  '      sourceRewriteScope: "human-file-native-delta",',
+  '      lastGraphCaptureOwner: "workbench-helper-delta",',
+);
+// The post-do export tail builder has no caller left.
+const TRIM_HEADER = "function __codexTrimTrailingRunFileNonExecutable(text) {";
+const RUNFILE_EXPORT_FUNCTION_BEFORE = lines(
+  "function __codexBuildRunFileGraphExportCode(filePath, runId) {",
+  '  const snapshotRoot = rg.join(require("os").tmpdir(), "codex-runfile-graphs-" + String(runId || Date.now()).replace(/[^A-Za-z0-9_.-]+/g, "_"));',
+  "  try { JA.mkdirSync(snapshotRoot, { recursive: true }); } catch {}",
+  "  const stataDir = __codexStataString(snapshotRoot);",
+  '  const manifestPath = rg.join(snapshotRoot, "manifest.tsv");',
+  "  const stataFile = __codexStataString(filePath);",
+  "  const code = [",
+  "    'do \"' + stataFile + '\"',",
+  '    "",',
+  '    "capture noisily {",',
+  '    "  local __codex_graph_dir \\"" + stataDir + "\\"",',
+  '    "  capture mkdir \\"`__codex_graph_dir\'\\"",',
+  '    "  capture file close __codex_graph_manifest",',
+  '    "  capture file open __codex_graph_manifest using \\"`__codex_graph_dir\'/manifest.tsv\\", write replace",',
+  '    "  capture quietly graph dir, memory",',
+  '    "  local __codex_graph_list \\"`r(list)\'\\"",',
+  '    "  local __codex_graph_seq = 0",',
+  '    "  foreach __codex_graph_name of local __codex_graph_list {",',
+  '    "    local __codex_graph_seq = `__codex_graph_seq\' + 1",',
+  '    "    local __codex_graph_index : display %03.0f `__codex_graph_seq\'",',
+  '    "    local __codex_graph_export \\"`__codex_graph_dir\'/graph_`__codex_graph_index\'_`__codex_graph_name\'.svg\\"",',
+  '    "    capture quietly graph display `__codex_graph_name\'",',
+  '    "    capture quietly graph export \\"`__codex_graph_export\'\\", as(svg) replace",',
+  '    "    if (_rc == 0) {",',
+  '    "      capture file write __codex_graph_manifest \\"`__codex_graph_seq\'\\" _tab \\"`__codex_graph_name\'\\" _tab \\"`__codex_graph_export\'\\" _n",',
+  '    "    }",',
+  '    "  }",',
+  '    "  capture file close __codex_graph_manifest",',
+  '    "}",',
+  '    ""',
+  '  ].join("\\n");',
+  "  return { code, snapshotRoot, manifestPath };",
+  "}",
+  "",
+  "",
+) + TRIM_HEADER;
+// The graph inventory probe already holds r(); the wrapper keeps the entry rc.
+const INVENTORY_START_BEFORE = lines("  const probeCode = [", '    "nobreak {",', '    "tempname __codex_gi_r __codex_gi_fh",');
+const INVENTORY_START_AFTER = lines("  const probeCode = " + SHELL + ".rcTransparent([", '    "nobreak {",', '    "tempname __codex_gi_r __codex_gi_fh",');
+const INVENTORY_END_BEFORE = lines('    "if `__codex_gi_close_rc\' != 0 exit `__codex_gi_close_rc\'",', '    "",', '  ].join("\\n");');
+const INVENTORY_END_AFTER = lines('    "if `__codex_gi_close_rc\' != 0 exit `__codex_gi_close_rc\'",', '    "",', '  ].join("\\n"));');
+// The post-run export (graph display/export clear r()) runs in the full shell.
+// The guard wiring pins the exportCode line byte for byte, so the shell wraps the call argument.
+const EXPORT_BEFORE = "()=>zg.runSelection(exportCode, {";
+const EXPORT_AFTER = "()=>zg.runSelection(" + SHELL + ".probeShell(exportCode), {";
+
+const PAIRS = [
+  [INLINE_GATE_BEFORE, INLINE_GATE_AFTER],
+  [RUNFILE_INLINE_A_BEFORE, RUNFILE_INLINE_A_AFTER],
+  [RUNFILE_INLINE_B_BEFORE, RUNFILE_INLINE_B_AFTER],
+  [RUNFILE_EXPORT_BEFORE, RUNFILE_EXPORT_AFTER],
+  [RUNFILE_EXPORT_FUNCTION_BEFORE, TRIM_HEADER],
+  [INVENTORY_START_BEFORE, INVENTORY_START_AFTER],
+  [INVENTORY_END_BEFORE, INVENTORY_END_AFTER],
+  [EXPORT_BEFORE, EXPORT_AFTER],
+];
+
+function unique(source, text) {
+  if (source.split(text).length !== 2) throw new Error("missing or ambiguous native graph delta anchor");
+}
+
+function patchBundle(source, options = {}) {
+  if (source.includes(MARKER)) {
+    for (const [, after] of PAIRS) unique(source, after);
+    if (source.includes("__codexBuildRunFileGraphExportCode")) throw new Error("post-do graph export tail still present");
+  } else {
+    for (const [before] of PAIRS) unique(source, before);
+    for (const [before, after] of PAIRS) source = source.replace(before, () => after);
+  }
+  return options.finalize === false ? source : fingerprint.finalize(source).text;
+}
+
+function revertBundle(source, options = {}) {
+  for (const [, after] of PAIRS) unique(source, after);
+  for (const [before, after] of [...PAIRS].reverse()) source = source.replace(after, () => before);
+  return options.finalize === false ? source : fingerprint.finalize(source).text;
+}
+
+if (require.main === module) {
+  const file = path.join(__dirname, "..", "dist", "extension.js");
+  const before = fs.readFileSync(file, "utf8"), after = patchBundle(before);
+  if (before !== after) fs.writeFileSync(file, after);
+  console.log(JSON.stringify({ changed: before !== after, installed: false }));
+}
+
+module.exports = { MARKER, PAIRS, patchBundle, revertBundle };

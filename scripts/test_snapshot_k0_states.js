@@ -23,8 +23,8 @@ function tokenStata(line) {
 }
 
 // 执行快照代码。live 是 {N,k}，返回 {rc, saved, ready}。
-function runSnapshot(code, live) {
-  const locals = { _rc: "0" };
+function runSnapshot(code, live, entryRc = "0") {
+  const locals = { _rc: entryRc };
   let copy = null;
   let saved = null;
   let ready = "";
@@ -84,6 +84,11 @@ function runSnapshot(code, live) {
     }
     m = /^local (\S+) "([^"]*)"$/.exec(line);
     if (m) { locals[m[1]] = m[2]; continue; }
+    // v0.2.2 A2 外壳：末行把入口 rc 原样抛回，随后清空自己的局部宏。
+    m = /^capture error `([A-Za-z_][A-Za-z0-9_]*)'$/.exec(line);
+    if (m) { locals._rc = locals[m[1]]; continue; }
+    m = /^local (\S+)$/.exec(line);
+    if (m) { delete locals[m[1]]; continue; }
     if (/^frame copy /.test(line)) { copy = { ...live }; continue; }
     m = /^frame `__codex_snap_frame': (.+)$/.exec(line);
     if (m) {
@@ -106,7 +111,7 @@ function runSnapshot(code, live) {
     throw new Error("unmodelled snapshot statement: " + line);
   }
   assert.deepStrictEqual(stack, [], "unclosed block");
-  return { rc: 0, saved, ready };
+  return { rc: 0, saved, ready, finalRc: locals._rc };
 }
 
 // Stata 的 file write：字符串、_tab、_n。
@@ -151,8 +156,9 @@ try {
   for (const c of cases) {
     const snapshot = { path: path.join(root, c.kind + c.live.N + ".dta"), runId: "k0-" + c.name, checkpointNonce: "a".repeat(32) };
     checkpoint.initializeCheckpoint(snapshot, { checkpointNonce: snapshot.checkpointNonce });
-    const result = runSnapshot(checkpoint.snapshotCode(snapshot), c.live);
+    const result = runSnapshot(checkpoint.snapshotCode(snapshot), c.live, "111");
     assert.strictEqual(result.rc, 0, `${c.name}: snapshot must succeed`);
+    assert.strictEqual(result.finalRc, "111", `${c.name}: the next user run still sees the previous _rc`);
     assert.ok(result.saved && result.saved.k > 0, `${c.name}: a file with at least one variable is saved`);
     const paths = checkpoint.checkpointPaths(snapshot);
     fs.writeFileSync(paths.snapshotReadyPath, result.ready, "utf8");

@@ -42,6 +42,7 @@ const LATER = [
   "./apply_stata_source_path_mappings_patch",
   "./apply_private_environment_patch",
   "./apply_cold_cancel_noop_patch",
+  "./apply_native_graph_delta_patch",
 ];
 
 function revertLaterPatches(source) {

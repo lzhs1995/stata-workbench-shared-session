@@ -6,6 +6,8 @@ const START = "    def _run_streaming_blocking(";
 const END = "    def _resolve_do_file_path(";
 const MARKER = "Workbench streaming worker preserves entry returns and pagination";
 const ORIGINAL_SHA256 = "d2ad5b6c550f605ecfacf2406ab523fba1aa73b7ef95dbc74289a8b41f52575b";
+// The 0.2.1 worker, which restored the block rc (0 after a trailing capture).
+const PREVIOUS_REPLACEMENT_SHA256 = "71bfc0d7b6d31614d5a4c4e2aa65d693f29957baa198e80f0bc8608270550562";
 const REPLACEMENT = String.raw`    def _run_streaming_blocking(
         self,
         *,
@@ -25,12 +27,14 @@ const REPLACEMENT = String.raw`    def _run_streaming_blocking(
         rc = -1
         exc: Optional[Exception] = None
         token = uuid.uuid4().hex[:24]
-        entry_name, result_name, rc_name = ("_wb_in_" + token,
-                                           "_wb_out_" + token,
-                                           "_wb_rc_" + token)
+        entry_name, result_name, rc_name, last_name = ("_wb_in_" + token,
+                                                       "_wb_out_" + token,
+                                                       "_wb_rc_" + token,
+                                                       "_wb_lr_" + token)
         entry_held = result_held = dispatched = log_attempted = False
         old_more = old_trace = None
         entry_rc = 0
+        session_rc = -1
         cleanup_errors = []
 
         def read_rc(Scalar, name):
@@ -38,6 +42,14 @@ const REPLACEMENT = String.raw`    def _run_streaming_blocking(
             if value is None or not float(value).is_integer() or not 0 <= float(value) <= 2147483647:
                 raise RuntimeError("Invalid Stata return code: " + name)
             return int(value)
+
+        def read_last_rc(Scalar):
+            # Absent when user code left the block early (e.g. exit); the
+            # block rc then stands, as before.
+            try:
+                return read_rc(Scalar, last_name)
+            except Exception:
+                return -1
 
         def internal(code):
             # Cleanup must run after a Stata Break; never use capture to hide
@@ -87,15 +99,22 @@ const REPLACEMENT = String.raw`    def _run_streaming_blocking(
                             dispatched = True
                             try:
                                 if is_multi_line:
+                                    # A completed block has _rc 0 even when its
+                                    # last capture left c(rc) nonzero. Record the
+                                    # native c(rc) inside the block so the next
+                                    # run sees what Stata itself would show.
                                     bundle = (
                                         "capture noisily {\n"
                                         + ("noisily {\n" if echo else "")
                                         + command + "\n"
                                         + ("}\n" if echo else "")
+                                        + "scalar " + last_name + " = c(rc)\n"
                                         + "}\nscalar " + rc_name + " = _rc\n"
                                     )
                                     self.stata.run(bundle, echo=echo)
                                     rc = read_rc(Scalar, rc_name)
+                                    if rc == 0:
+                                        session_rc = read_last_rc(Scalar)
                                 else:
                                     self.stata.run(command, echo=echo)
                                     rc = read_rc(Scalar, "c(rc)")
@@ -136,7 +155,8 @@ const REPLACEMENT = String.raw`    def _run_streaming_blocking(
                             else:
                                 cleanup("capture quietly log close " + smcl_log_name)
                         if dispatched and "\n" in command.strip():
-                            cleanup("capture scalar drop " + rc_name)
+                            cleanup("capture scalar drop " + rc_name
+                                    + "\ncapture scalar drop " + last_name)
                         if trace and old_trace in ("on", "off"):
                             cleanup("set trace " + old_trace)
                         if old_more in ("on", "off"):
@@ -147,7 +167,12 @@ const REPLACEMENT = String.raw`    def _run_streaming_blocking(
                             cleanup("_return restore " + entry_name)
                         # Preserve entry c(rc) on a zero-dispatch failure. HTTP
                         # still reports the preparation error using its own rc.
-                        cleanup("capture error " + str(rc if dispatched and rc >= 0 else entry_rc))
+                        # A successful block restores its native last c(rc);
+                        # the response rc stays the block outcome.
+                        if dispatched and rc == 0 and session_rc >= 0:
+                            cleanup("capture error " + str(session_rc))
+                        else:
+                            cleanup("capture error " + str(rc if dispatched and rc >= 0 else entry_rc))
                 if cleanup_errors:
                     message = "; ".join(str(error) for error in cleanup_errors)
                     exc = RuntimeError("Stata worker cleanup failed: " + message
@@ -173,10 +198,13 @@ function patchClient(source) {
   if (end <= start) throw new Error("invalid streaming worker boundary order");
   const block = source.slice(start, end);
   if (block === REPLACEMENT) return source;
-  if (source.includes(MARKER) || crypto.createHash("sha256").update(block).digest("hex") !== ORIGINAL_SHA256) {
+  const blockSha256 = crypto.createHash("sha256").update(block).digest("hex");
+  // 0.2.1 installs carry the previous worker; upgrade it in place.
+  if (blockSha256 === PREVIOUS_REPLACEMENT_SHA256) return source.slice(0, start) + REPLACEMENT + source.slice(end);
+  if (source.includes(MARKER) || blockSha256 !== ORIGINAL_SHA256) {
     throw new Error("unsupported streaming worker source identity");
   }
   return source.slice(0, start) + REPLACEMENT + source.slice(end);
 }
 
-module.exports = { patchClient, REPLACEMENT, MARKER, ORIGINAL_SHA256 };
+module.exports = { patchClient, REPLACEMENT, MARKER, ORIGINAL_SHA256, PREVIOUS_REPLACEMENT_SHA256 };

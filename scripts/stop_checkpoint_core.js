@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { rcTransparent } = require("./stata_probe_shell_core");
 
 const STATA_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 // Only a transport sanity check. Stata, not JavaScript's Unicode categories,
@@ -154,7 +155,7 @@ function checkpointCode(snapshot, stataString) {
     "}",
     "file close `__codex_gfh'",
   ];
-  return [
+  const code = [
     // Keep holds, body-to-cleanup transitions and cleanup uninterruptible.
     // Only the expensive body below temporarily re-enables Break.
     "nobreak {",
@@ -214,6 +215,8 @@ function checkpointCode(snapshot, stataString) {
     'display as text "___CODEX_CHECKPOINT_DONE___"',
     "",
   ].join("\n");
+  // v0.2.2 A2: the next user run sees the rc the previous one left.
+  return rcTransparent(code);
 }
 
 function snapshotCode(snapshot, stataString) {
@@ -221,7 +224,7 @@ function snapshotCode(snapshot, stataString) {
   const nonce = checkpointNonce(snapshot);
   if (!nonce) throw new Error("checkpoint nonce missing or malformed");
   const q = (value) => safeStataPath(value, stataString);
-  return [
+  const code = [
     // Saving in a copied frame leaves the caller's data, preserve stack,
     // active frame, and e(sample) alone, including a zero-variable dataset.
     "nobreak {",
@@ -271,6 +274,7 @@ function snapshotCode(snapshot, stataString) {
     "if `__codex_snap_ready_rc' != 0 exit `__codex_snap_ready_rc'",
     "",
   ].join("\n");
+  return rcTransparent(code);
 }
 
 function atomicCheckpointCode(snapshot, stataString) {
