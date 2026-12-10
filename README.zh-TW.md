@@ -7,18 +7,18 @@
 **VS Code 擴充套件：你和 AI agent 輪流使用同一個看得見的 Stata 工作階段，共享資料、巨集、純量、結果和圖。**
 
 [![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
-![0.2.1 candidate, not released](https://img.shields.io/badge/0.2.1-candidate%2C_not_released-555)
+[![Release v0.2.1](https://img.shields.io/badge/release-v0.2.1-255979)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1)
 [![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
 ![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
 
 [English](README.md) | [简体中文](README.zh-CN.md) | 繁體中文
 
-[觀看示範](#demo) · [功能](#功能) · [架構](#架構) · [專案緣起與四代演進](#專案緣起四代演進與共享工作階段七項承諾) · [相關專案](#相關專案) · [演進路線圖](#演進路線圖v022--v03--v10) · [安裝](#安裝) · [快速上手](#快速上手) · [已知限制](#已知限制)
+[觀看示範](#demo) · [功能](#功能) · [架構](#架構) · [專案緣起與四代演進](#專案緣起四代演進與共享工作階段七項承諾) · [相關專案](#相關專案) · [演進路線圖](#演進路線圖v022--v03--v10) · [更新紀錄](#更新紀錄) · [安裝](#安裝) · [快速上手](#快速上手) · [已知限制](#已知限制)
 
 </div>
 
-> **0.2.1 候選版：交付進行中，尚未釋出。** 以下一般視窗工作流程描述的是候選版。
-> 仍須針對確切安裝套件完成安裝、實機驗收，以及實際 Codex／Claude 宿主互動檢查。
+> **0.2.1 已於 2026-12-08 以 [GitHub Release](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1) 釋出**（VSIX 與 SHA256SUMS）。以下一般視窗工作流程描述的是 0.2.1。
+> 確切安裝套件的實機驗收，以及實際 Codex／Claude 宿主互動檢查仍在進行。
 > 下方保留的 Next 歷史結果不能證明這些項目已通過。
 
 在 VS Code 裡，人和 AI agent 共用同一個看得見的 Stata 工作階段。模型執行時可以看輸出、
@@ -57,13 +57,13 @@ Next 是獨立預覽版，不會取代既有的研究工作階段。
 
 ## 目錄
 
-- [功能](#功能)、[架構](#架構)、[專案緣起與四代演進](#專案緣起四代演進與共享工作階段七項承諾)、[相關專案](#相關專案)與[演進路線圖](#演進路線圖v022--v03--v10)
+- [功能](#功能)、[架構](#架構)、[專案緣起與四代演進](#專案緣起四代演進與共享工作階段七項承諾)、[相關專案](#相關專案)、[演進路線圖](#演進路線圖v022--v03--v10)與[更新紀錄](#更新紀錄)
 - [候選版識別資訊](#候選版識別資訊)與[環境要求](#環境要求)
 - [安裝](#安裝)與[快速上手](#快速上手)
 - [Agent 日常流程](docs/agent-daily-workflow.md)與[AGENTS.md](AGENTS.md)
 - [設定](#設定)、[疑難排解](#疑難排解)
 - [已知限制](#已知限制)與[平台實測結果](#平台實測結果)
-- [開發](#開發)與[授權條款](#授權條款)
+- [開發](#開發)、[引用](#引用)、[Star 歷史](#star-歷史)與[授權條款](#授權條款)
 
 ## 功能
 
@@ -191,6 +191,21 @@ Next 是獨立預覽版，不會取代既有的研究工作階段。
 - **`v0.2.2` · 清爽白盒終端淨化與零門檻上手** —— 實現控制輸出與顯示投影分層（消除 `Stata Terminal` 尾部內部收尾控制行，同時完整保留 `perRunCompletionMarkerVerified` 防偽證據）；可摺疊 `[Human]` / `[Agent]` 歸屬卡片與一鍵無權杖 `Copy AI Setup Prompt`；固化 `L1/L2` 兩級帶外中斷與大快照雙採樣磁碟准入守衛；發布配套靜態語法擴充套件相容指南。
 - **`v0.3` · 零副作用活記憶體自省（`sfi`）、統一工作階段日誌、零自啟 MCP 轉發橋與免 Stata `.dta` 預覽** —— 基於 worker 內 Stata Python `sfi` 介面實現 `workbench_agent.py inspect`（讀取 `frames`、`_N`、變數型別/標籤及 `e(cmd)` / `e(b)`，零命令回顯且不觸碰 `_rc / r() / e()`）；單寫有界人機統一歷史 `tail-history`；僅轉發進已開啟可見視窗、絕不私起背景 Stata 的輕量 `workbench-mcp-proxy`（雙窗強制顯式 `session_id`，圖形預設回傳輕量引用而非撐爆上下文的 Base64 大圖）；有界命名檢查點 `checkpoint / restore`；免占 Stata 引擎的 `.dta`（117–119 格式）唯讀分頁預覽及 VS Code Marketplace / Open VSX 上架。
 - **`v1.0` · 可重現計量發表工作台閉環** —— 整場人機協作實錄一鍵匯出（HTML / Markdown / Jupyter Notebook），以及將論文 `.docx` / `.tex` 迴歸三線表數值錨定至 `PASS_VISIBLE_SHARED_RUN` 模型回執的自動對帳與非破壞性批註回寫。
+
+## 更新紀錄
+
+| 版本 | 改動 | 發布日期 |
+| --- | --- | --- |
+| [0.2.1](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1) | 一般 VS Code 視窗最多兩個獨立工作階段；agent 修改以 Diff 提案、Accept 後才寫入；本機 bridge 要求 bearer token；agent Stop 只作用於原工作流程那次執行；首次啟動前 Cancel 不做任何操作。包含 0.2.0-next 系列改動。 | 2026-12-08 |
+| [0.1.3-rc.7.45](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.45)（預發布） | 修正授權完整測試在 rc.7.44 上發現的四項產品故障、Windows 冷啟動拒絕、Windows 軟 Stop 還原上限，以及成功執行被回報為失敗。 | 2026-10-31 |
+| [0.1.3-rc.7.44](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.44)（預發布） | macOS 與 Windows 共用一個 VSIX；首個在裝有授權 Stata 的實體 Windows 11 機器上測試的預發布版。 | 2026-10-30 |
+| [docs-2026.09.26](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/docs-2026.09.26) | 僅文件：實證證據溯源、共享工作階段可見性與封存根目錄相容。執行環境 0.1.3-rc.7.39 不變。 | 2026-09-26 |
+| [0.1.3-rc.7.39-public.2](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.39-public.2)（預發布） | Mac 工具 1.1.0：權限錯誤不再被回報為零個視窗；新增不跳窗的授權檢查與主機診斷。擴充功能本身不變。 | 2026-09-09 |
+| [0.1.3-rc.7.39-public.1](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.39-public.1)（預發布） | Mac 已驗證的 rc.7.39 執行環境的去識別化公開打包。 | 2026-09-07 |
+| [0.1.1](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.1) | 新增九個自成一體的教學任務 do 檔，擴充社群文件。 | 2026-05-19 |
+| [0.1.0](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.0) | 首個公開 VSIX：可見共享工作階段 Workbench、復原腳本、AGPL 授權與上游署名。 | 2026-05-19 |
+
+完整紀錄見 [CHANGELOG.md](CHANGELOG.md)（英文）與 [Releases](https://github.com/lzhs1995/stata-workbench-shared-session/releases)。0.2.0-next 預發布版（next.5、next.6）發布於 [stata-workbench-next](https://github.com/lzhs1995/stata-workbench-next/releases)。
 
 ## 相關專案
 
@@ -633,6 +648,32 @@ python3 -B tools/verify_release.py --packaged
 釋出負責人須重新產生 bundle 身分與執行環境清單，檢查確切 VSIX，並另外記錄已授權機器的實測證據。
 見 [CONTRIBUTING.md](CONTRIBUTING.md)、[釋出維護](docs/RELEASE.md)與 [CHANGELOG.md](CHANGELOG.md)。
 Next 歷史操作文件保留原來的適用範圍；一般視窗候選版請使用本 README 與[日常流程](docs/agent-daily-workflow.md)。
+
+## 引用
+
+如果 Stata Workbench 共享工作階段對已發表的研究有幫助，請引用：
+
+```text
+Lu, R. (2026). Stata Workbench Shared Session (Version 0.2.1) [Computer software]. https://github.com/lzhs1995/stata-workbench-shared-session
+```
+
+```bibtex
+@software{Lu_Stata_Workbench_Shared_2026,
+author = {Lu, Ruipeng},
+license = {AGPL-3.0-or-later},
+month = dec,
+title = {{Stata Workbench Shared Session}},
+url = {https://github.com/lzhs1995/stata-workbench-shared-session},
+version = {0.2.1},
+year = {2026}
+}
+```
+
+GitHub 儲存庫側欄的「Cite this repository」按鈕會依 [CITATION.cff](CITATION.cff) 給出相同的 APA 與 BibTeX 條目。本專案衍生自 [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench)，CITATION.cff 在 `references` 中列出了它。
+
+## Star 歷史
+
+[![Star History Chart](https://api.star-history.com/svg?repos=lzhs1995/stata-workbench-shared-session&type=Date)](https://star-history.com/#lzhs1995/stata-workbench-shared-session&Date)
 
 ## 授權條款
 

@@ -7,19 +7,19 @@
 **A VS Code extension that lets you and AI agents take turns in one visible Stata session, sharing the same data, macros, scalars, results and graphs.**
 
 [![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
-![0.2.1 candidate, not released](https://img.shields.io/badge/0.2.1-candidate%2C_not_released-555)
+[![Release v0.2.1](https://img.shields.io/badge/release-v0.2.1-255979)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1)
 [![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
 ![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
 
 English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
-[Watch the demo](#demo) · [Features](#features) · [Architecture](#architecture) · [Origin & evolution](#origin-four-generation-evolution--shared-session-guarantees) · [Related projects](#related-projects) · [Roadmap](#roadmap-v022--v03--v10) · [Install](#install) · [Quick start](#quick-start) · [Known limitations](#known-limitations)
+[Watch the demo](#demo) · [Features](#features) · [Architecture](#architecture) · [Origin & evolution](#origin-four-generation-evolution--shared-session-guarantees) · [Related projects](#related-projects) · [Roadmap](#roadmap-v022--v03--v10) · [Changelog](#changelog) · [Install](#install) · [Quick start](#quick-start) · [Known limitations](#known-limitations)
 
 </div>
 
-> **0.2.1 candidate — undergoing delivery, not released.** The ordinary-window
-> workflow below describes the candidate. Exact-package installation, live
-> acceptance and actual Codex/Claude host interactions are still required.
+> **0.2.1 was published as a [GitHub Release](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1) on 2026-12-08** (VSIX and
+> SHA256SUMS). The ordinary-window workflow below describes 0.2.1. Live acceptance
+> of the exact package and actual Codex/Claude host interactions are still in progress.
 > Historical Next results below do not establish those passes.
 
 Work with a person and AI agents in the same visible Stata session inside
@@ -66,13 +66,13 @@ preview and does not replace an existing research session.
 
 ## Contents
 
-- [Features](#features), [Architecture](#architecture), [Origin & evolution](#origin-four-generation-evolution--shared-session-guarantees), [Related projects](#related-projects) and [Roadmap](#roadmap-v022--v03--v10)
+- [Features](#features), [Architecture](#architecture), [Origin & evolution](#origin-four-generation-evolution--shared-session-guarantees), [Related projects](#related-projects), [Roadmap](#roadmap-v022--v03--v10) and [Changelog](#changelog)
 - [Candidate identity](#candidate-identity) and [Requirements](#requirements)
 - [Install](#install) and [Quick start](#quick-start)
 - [Agent workflow](docs/agent-daily-workflow.md) and [AGENTS.md](AGENTS.md)
 - [Configuration](#configuration), [Troubleshooting](#troubleshooting)
 - [Known limitations](#known-limitations) and [Platform test results](#platform-test-results)
-- [Development](#development) and [License](#license)
+- [Development](#development), [Citation](#citation), [Star History](#star-history) and [License](#license)
 
 ## Features
 
@@ -204,6 +204,21 @@ This project was built from April to December 2026 around one founding requireme
 - **`v0.2.2` · Clean Glass-Box UX & Onboarding** — Separate display projection from raw audit logs to eliminate internal finalizer lines in `Stata Terminal` while keeping `perRunCompletionMarkerVerified` intact; collapsible `[Human]` / `[Agent]` run cards; one-click token-free `Copy AI Setup Prompt`; formalized `L1/L2` out-of-band interrupt & peak-disk snapshot guards; tested pairing guide for companion Stata syntax extensions.
 - **`v0.3` · Zero-Side-Effect Memory Introspection (`sfi`), Unified History, Zero-Spawn MCP Proxy & Disk `.dta` Preview** — `workbench_agent.py inspect` reading frames, `_N`, variable types/labels, and `e(cmd)` / `e(b)` directly via Stata's in-worker Python `sfi` API without mutating `_rc`, `r()`, or `e()`; owner-only unified human+agent console log (`tail-history`); thin `workbench-mcp-proxy` forwarding standard MCP calls into an open visible VS Code window (zero background Stata spawning, explicit `session_id` on dual windows, lightweight graph references instead of context-bloating Base64 images); bounded named `checkpoint / restore`; zero-Stata read-only `.dta` (formats `117–119`) preview and VS Code Marketplace / Open VSX publishing.
 - **`v1.0` · Reproducible Publication Workbench** — Standalone HTML / Markdown / Notebook export of full human+agent sessions, and statistical reconciliation anchoring `.docx` / `.tex` regression tables to verified `PASS_VISIBLE_SHARED_RUN` receipts with non-destructive review comments.
+
+## Changelog
+
+| Version | Changes | Release Date |
+| --- | --- | --- |
+| [0.2.1](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1) | Up to two independent sessions in ordinary VS Code windows; agent edits are proposed in a diff and written only on Accept; the local bridge requires a bearer token; agent Stop targets the original workflow's run; Cancel before the first start is a no-op. Includes the 0.2.0-next line. | 2026-12-08 |
+| [0.1.3-rc.7.45](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.45) (pre-release) | Fixes the four product failures the licensed full suite found on rc.7.44, Windows cold-start refusals, a Windows soft-Stop restore limit and successful runs reported as failures. | 2026-10-31 |
+| [0.1.3-rc.7.44](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.44) (pre-release) | One VSIX for macOS and Windows; the first pre-release tested on a physical Windows 11 machine with licensed Stata. | 2026-10-30 |
+| [docs-2026.09.26](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/docs-2026.09.26) | Documentation only: empirical evidence tracing, shared-session visibility and archive-root compatibility. Runtime 0.1.3-rc.7.39 unchanged. | 2026-09-26 |
+| [0.1.3-rc.7.39-public.2](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.39-public.2) (pre-release) | Mac tools 1.1.0: permission errors are no longer reported as zero windows; non-prompting consent checks and host diagnosis. Extension unchanged. | 2026-09-09 |
+| [0.1.3-rc.7.39-public.1](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.3-rc.7.39-public.1) (pre-release) | Sanitized public packaging of the Mac-verified rc.7.39 runtime. | 2026-09-07 |
+| [0.1.1](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.1) | Nine self-contained taught-task do-files and expanded community documentation. | 2026-05-19 |
+| [0.1.0](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.1.0) | Initial public VSIX: visible shared-session Workbench bundle, recovery scripts, AGPL license and upstream attribution. | 2026-05-19 |
+
+Full history: [CHANGELOG.md](CHANGELOG.md) and [Releases](https://github.com/lzhs1995/stata-workbench-shared-session/releases). The 0.2.0-next pre-releases (next.5, next.6) were published from [stata-workbench-next](https://github.com/lzhs1995/stata-workbench-next/releases).
 
 ## Related projects
 
@@ -711,6 +726,32 @@ exact VSIX, and records licensed live evidence separately. See
 [CHANGELOG.md](CHANGELOG.md). Historical Next operator documents retain their
 original scope; use this README and [daily workflow](docs/agent-daily-workflow.md)
 for the ordinary-window candidate.
+
+## Citation
+
+If Stata Workbench Shared Session contributes to published work, please cite it:
+
+```text
+Lu, R. (2026). Stata Workbench Shared Session (Version 0.2.1) [Computer software]. https://github.com/lzhs1995/stata-workbench-shared-session
+```
+
+```bibtex
+@software{Lu_Stata_Workbench_Shared_2026,
+author = {Lu, Ruipeng},
+license = {AGPL-3.0-or-later},
+month = dec,
+title = {{Stata Workbench Shared Session}},
+url = {https://github.com/lzhs1995/stata-workbench-shared-session},
+version = {0.2.1},
+year = {2026}
+}
+```
+
+GitHub's "Cite this repository" button in the sidebar produces the same APA and BibTeX entries from [CITATION.cff](CITATION.cff). The project is derived from [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench); CITATION.cff lists it under `references`.
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=lzhs1995/stata-workbench-shared-session&type=Date)](https://star-history.com/#lzhs1995/stata-workbench-shared-session&Date)
 
 ## License
 
