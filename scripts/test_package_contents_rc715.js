@@ -190,7 +190,7 @@ function vsceLs() {
   }
   let out;
   try {
-    out = execFileSync(process.execPath, [VSCE, "ls"], {
+    out = execFileSync(process.execPath, [VSCE, "ls", "--no-dependencies"], {
       cwd: ROOT,
       encoding: "utf8",
       maxBuffer: 32 * 1024 * 1024,

@@ -18,14 +18,14 @@ import urllib.error
 
 WORK = Path(__file__).resolve().parents[1]
 PROFILE = Path(os.environ.get("STATA_WORKBENCH_PROFILE", str(Path.home() / ".stata-workbench-next" / "profiles" / "default"))).expanduser().resolve()
-EXTENSION = PROFILE / "extensions/lzhs1995.stata-workbench-shared-session-0.2.1"
+EXTENSION = PROFILE / "extensions/lzhs1995.stata-workbench-shared-session-0.2.2"
 try:
     PORT = int(os.environ.get("STATA_WORKBENCH_PORT", "17601"))
 except ValueError:
     PORT = 0  # Doctor can report the bad setting before any connection or launch.
 CODE_CLI = host.default_code()
-VERSION = "0.2.1"
-BUNDLE_SHA256 = "4b4e88c9cf4676f1433dafebe24da5f1415d2792fec7f3ac98c3acfafb256ddb"
+VERSION = "0.2.2"
+BUNDLE_SHA256 = "3bcda528a2cde4be9806fdea17f936a7d7b8fb83145184ef27604939319756bc"
 PINS = {
     WORK / "dist/extension.js": BUNDLE_SHA256,
 }

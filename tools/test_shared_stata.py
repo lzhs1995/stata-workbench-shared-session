@@ -494,6 +494,28 @@ class SharedClientTests(unittest.TestCase):
             self.assertIsNone(client.prerun_refusal(504, unsure), "not an explicit pre-dispatch refusal")
         self.assertIsNone(client.prerun_refusal(200, envelope))
 
+    def test_low_disk_refusal_is_reported_not_retried(self):
+        # v0.2.2 D0: the extension's 507 envelope (disk_admission_core.refusalEnvelope).
+        envelope = {"ok": False, "status": 507, "error": "REFUSED_NOT_DISPATCHED", "reasonCode": "low-disk-no-checkpoint",
+                    "reason": "low-disk-no-checkpoint", "preRunStage": "disk-admission", "payloadDispatched": False,
+                    "recoveryRequired": False, "retryable": False, "checkpoint": "skipped-low-disk",
+                    "projectedBytes": 19500000000, "message": "... pass --user-action with the user's words ..."}
+        for body in (envelope, {"_httperror": json.dumps(envelope)}):
+            with tempfile.TemporaryDirectory() as directory:
+                post = Mock(return_value=(507, body))
+                result = client.execute_once(SimpleNamespace(w=SimpleNamespace(http_post=post)), {"code": "display 1"},
+                    Path(directory) / "receipt", observe=Mock(side_effect=[self.cold(), self.cold()]))
+                self.assertEqual(result["verdict"], "REFUSED_NOT_DISPATCHED")
+                self.assertEqual(result["refusal"]["reasonCode"], "low-disk-no-checkpoint")
+                self.assertFalse(result["refusal"]["retryable"])
+                self.assertIn("--user-action", result["refusal"]["message"])
+                self.assertEqual(post.call_count, 1)
+        for unsure in (dict(envelope, preRunStage="backend-warmup"), dict(envelope, payloadDispatched=None),
+                       dict(envelope, reasonCode=["low-disk-no-checkpoint"]), dict(envelope, reasonCode=None)):
+            self.assertIsNone(client.prerun_refusal(507, unsure), "not an explicit low-disk refusal")
+        self.assertIsNone(client.prerun_refusal(504, dict(envelope, reasonCode="PRE_RUN_BACKEND_WARMUP_TIMEOUT")),
+            "a warm-up reason needs the warm-up stage")
+
     def test_wait_ready_accepts_cold_backend(self):
         sleep = Mock()
         got = client.wait_ready(SimpleNamespace(), 10, observe=lambda _: self.cold(), clock=lambda: 0, sleep=sleep)

@@ -7,7 +7,7 @@
 **A VS Code extension that lets you and AI agents take turns in one visible Stata session, sharing the same data, macros, scalars, results and graphs.**
 
 [![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
-![0.2.1 candidate, not released](https://img.shields.io/badge/0.2.1-candidate%2C_not_released-555)
+![0.2.2 candidate, not released](https://img.shields.io/badge/0.2.2-candidate%2C_not_released-555)
 [![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
 ![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
 
@@ -17,7 +17,7 @@ English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
 </div>
 
-> **0.2.1 candidate — undergoing delivery, not released.** The ordinary-window
+> **0.2.2 candidate — undergoing delivery, not released.** The ordinary-window
 > workflow below describes the candidate. Exact-package installation, live
 > acceptance and actual Codex/Claude host interactions are still required.
 > Historical Next results below do not establish those passes.
@@ -258,8 +258,8 @@ tmonk/stata-workbench, hanlulong/stata-mcp, SAiO and IMNMV/ClaudeR are credited 
 | --- | --- | --- | --- | --- |
 | License | AGPL-3.0-or-later | AGPL-3.0-or-later | MIT | MIT |
 | GitHub stars (2026-12-08) | 1 | 33 | 538 | 51 |
-| Install | Reviewed VSIX (0.2.1 candidate, not released); earlier pre-releases on GitHub Releases | VS Code Marketplace, Open VSX | VS Code Marketplace, Open VSX, GitHub Releases | VS Code Marketplace, Open VSX, GitHub Releases |
-| Platforms (as documented) | macOS and Windows; 0.2.1 acceptance pending; Linux not verified | macOS, Windows, Linux | Windows, macOS, Linux | macOS, Windows; Linux through Remote-SSH (x86_64, Embedded Console only) |
+| Install | Reviewed VSIX (0.2.2 candidate, not released); earlier pre-releases on GitHub Releases | VS Code Marketplace, Open VSX | VS Code Marketplace, Open VSX, GitHub Releases | VS Code Marketplace, Open VSX, GitHub Releases |
+| Platforms (as documented) | macOS and Windows; 0.2.2 acceptance pending; Linux not verified | macOS, Windows, Linux | Windows, macOS, Linux | macOS, Windows; Linux through Remote-SSH (x86_64, Embedded Console only) |
 | Stata backend | `mcp-stata` 1.26.1, a private copy per window (`pystata`) | `mcp-stata` through `uvx` | MCP server run by the extension (needs `uv`) | Node.js worker and C++ addon that load the Stata library |
 | How an agent runs Stata | `tools/workbench_agent.py` → authenticated loopback bridge → the session open in that window | The agent's MCP client starts its own stdio `mcp-stata` | MCP over HTTP at `localhost:4000`; default or named session | AI Skill: a local Rust service whose runtime is independent of the extension |
 | Parallel sessions | Two, one per window | Each MCP host starts its own `mcp-stata` | Up to 100 named sessions | Console and AI Skill are separate runtimes |
@@ -295,7 +295,7 @@ Star counts change over time.
 
 ## Candidate identity
 
-| Item | 0.2.1 candidate |
+| Item | 0.2.2 candidate |
 | --- | --- |
 | Extension ID | `lzhs1995.stata-workbench-shared-session` |
 | Manual entry | **Stata: Start Shared Session** in the intended ordinary window |
@@ -308,7 +308,7 @@ Star counts change over time.
 Next remains the development line. Its isolated launcher, five-session tests,
 `~/.stata-workbench-next` root and extension ID belong to historical previews.
 Do not use them as the ordinary-window setup. The operating skill is versioned
-separately: its old rc.7.45 compatibility record does not certify 0.2.1.
+separately: its old rc.7.45 compatibility record does not certify 0.2.2.
 Do not enable both Shared Session and Next in the target window.
 
 ## Requirements
@@ -350,9 +350,9 @@ default; an explicit value must be at least 10 GiB. These are candidate requirem
 
 ## Install
 
-1. Obtain the locally supplied, reviewed `stata-workbench-shared-session-0.2.1.vsix`
+1. Obtain the locally supplied, reviewed `stata-workbench-shared-session-0.2.2.vsix`
    and its exact SHA256 from the delivery owner. There is no asserted public
-   0.2.1 release URL yet. On macOS use `shasum -a 256 /absolute/path/to/file.vsix`;
+   0.2.2 release URL yet. On macOS use `shasum -a 256 /absolute/path/to/file.vsix`;
    on Windows use `(Get-FileHash 'C:\absolute\path\file.vsix' -Algorithm SHA256).Hash.ToLower()`.
    Compare the complete value with the reviewed delivery before installing.
 2. In the ordinary VS Code profile you intend to use, choose **Extensions →
@@ -484,7 +484,7 @@ Do not copy tokens or hand-edit session ownership records.
 
 ## Known limitations
 
-The **0.2.1 ordinary-window package has not yet completed delivery acceptance**.
+The **0.2.2 ordinary-window package has not yet completed delivery acceptance**.
 Current requirements include exact-package macOS/Windows installation,
 same-profile two-window isolation, actual Codex/Claude discovery and execution,
 human diff Accept/edit/continue, Stop and recovery/close checks. Offline tests,
@@ -497,7 +497,7 @@ extension hosts, Linux and other unlisted OS variants are not validated.
 
 The following retained notes describe the named Next builds and their isolated
 launcher. References to “main”, five sessions, startup flags and profile paths
-are historical; do not apply those setup/recovery recipes to 0.2.1 ordinary windows.
+are historical; do not apply those setup/recovery recipes to 0.2.2 ordinary windows.
 
 Fixed on `main` (`e9b22430`, PR #17) and confirmed live on Windows on `3765d82a`, 11-03, except where noted:
 
@@ -554,7 +554,7 @@ Open problems on the current `main`:
 ## Platform test results
 
 **Historical evidence only.** These are the original Next results, not passes
-for the 0.2.1 candidate, ordinary windows or actual human/agent-host acceptance.
+for the 0.2.2 candidate, ordinary windows or actual human/agent-host acceptance.
 Their build hashes and limitations are retained without relabeling.
 
 <details>

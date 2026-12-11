@@ -42,8 +42,10 @@ walk.simple(acorn.parse(bundle, { ecmaVersion: "latest", allowReturnOutsideFunct
   FunctionDeclaration(node) { if (node.id?.name === "__codexBeginGraphRun") begin = bundle.slice(node.start, node.end); },
 });
 assert.ok(begin.includes(patch.CALL_AFTER));
-assert.ok(begin.indexOf("__codexEnsureBackendStarted(") < begin.indexOf("__codexEnsureBackendWarm(")
-  && begin.indexOf("__codexEnsureBackendWarm(") < begin.indexOf("__codexCaptureGraphInventory(cwd)"));
+const startedAt = begin.indexOf("await __codexEnsureBackendStarted(runId, source)");
+const warmAt = begin.indexOf("await globalThis.__codexEnsureBackendWarm(runId, source)");
+const inventoryAt = begin.indexOf("await __codexCaptureGraphInventory(cwd, optional)");
+assert.ok(startedAt >= 0 && warmAt > startedAt && inventoryAt > warmAt, "both startup waits precede inventory");
 assert.equal(bundle.split(patch.STATUS_AFTER).length - 1, 1);
 const helperEnd = "globalThis.__codexWarmupSkipsQuiescence = __codexWarmupSkipsQuiescence;";
 const helper = bundle.slice(bundle.indexOf(patch.MARKER), bundle.indexOf(helperEnd)) + helperEnd;

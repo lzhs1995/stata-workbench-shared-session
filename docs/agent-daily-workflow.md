@@ -1,6 +1,6 @@
 # Codex and Claude Code: daily Workbench workflow
 
-This contract targets the **Stata Workbench Shared Session 0.2.1 candidate**,
+This contract targets the **Stata Workbench Shared Session 0.2.2 candidate**,
 which is undergoing delivery and is **not released**, extension ID
 `lzhs1995.stata-workbench-shared-session`. The agent CLI is shipped in
 `tools/workbench_agent.py`. It uses the authenticated local window registry;
@@ -8,14 +8,14 @@ it does not launch a new VS Code window, install an extension, choose another
 session or recover a stale session. Manually Start the intended window before
 agent work; a submission can still invoke that session's backend warm-up.
 Release installation and actual-host acceptance
-must be completed against the integrated 0.2.1 package before calling this a
+must be completed against the integrated 0.2.2 package before calling this a
 validated daily installation. Next evidence is not evidence for that package.
 
 ## Install and discover once
 
-Install a locally supplied, reviewed 0.2.1 VSIX in the **ordinary local VS Code
+Install a locally supplied, reviewed 0.2.2 VSIX in the **ordinary local VS Code
 profile** used for work, using Extensions → Install from VSIX. Verify its
-SHA256 against that delivery's reviewed value; no public 0.2.1 download URL is
+SHA256 against that delivery's reviewed value; no public 0.2.2 download URL is
 asserted yet. Follow [installation prerequisites](../README.md#install) first;
 installing the VSIX does not provision or validate the Stata service runtime.
 Open the project folder and manually run **Stata: Start Shared Session** from
@@ -57,6 +57,21 @@ the compatibility fallback in older tools is not the ordinary-window root.
 root for this CLI; it does not move or create a window session. A lost session is an error,
 never an invitation to bind another session. Registry tokens stay local and
 are not printed by `sessions`.
+
+## Terminal cards and AI setup in the 0.2.2 candidate
+
+1. For syntax highlighting, install **Stata Enhanced** from the Extensions view
+   in your VS Code profile. Open a saved `.do` file and check the editor's Stata
+   language mode. Start the shared session from the Command Palette in that window.
+2. Open **Stata Terminal**. Each new card shows its owner and run ID. Select
+   **Collapse** on a successful human or agent run to hide its code and output.
+   Successful Workbench checks start collapsed. Active runs, failed runs and
+   stopped runs stay expanded. **Stop** stays in the terminal footer.
+3. Choose **Copy AI Setup Prompt** in the terminal header and paste the result
+   into your agent. It includes the installed-extension lookup and the session,
+   status and reconcile commands with placeholders. On an error card the same
+   button includes the numeric Stata return code when available. Free-form
+   error messages, source code, local paths and registry credentials stay local.
 
 ## Run, observe, Stop, edit and continue
 

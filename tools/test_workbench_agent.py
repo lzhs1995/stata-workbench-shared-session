@@ -397,6 +397,47 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue((self.directory / "proposals" / result["proposalId"] / "request.json").exists())
         self.assertEqual(sum(c.args[0] == "/propose-edit" for c in self.bridge.request.call_args_list), 1)
 
+    def dispatched_request(self, directory):
+        execute = Mock(return_value={"verdict": "REFUSED_NOT_DISPATCHED"})
+        d = SimpleNamespace(w=self.bridge, _activate_exact_pid_once=Mock())
+        with patch.object(agent, "bind"), patch.object(agent.entry, "helpers", return_value=d), \
+             patch.object(agent.entry.host, "file_lock"):
+            agent.worker(directory, execute)
+        self.assertEqual(execute.call_count, 1)
+        return execute.call_args.args[1]
+
+    def test_only_run_user_action_reaches_the_dispatch_request(self):
+        # v0.2.2 D0: the user's words for one run without a pre-run checkpoint.
+        self.assertNotIn("userAction", self.dispatched_request(self.directory))
+        self.assertIsNone(self.wf["dispatchUserAction"])
+        said, wf = agent.create_workflow(self.root / "said", self.file, self.root, self.ident, self.doc, "Codex",
+            dispatch_user_action="磁盘满了也先跑这一次")
+        self.assertEqual(agent.read(said / "workflow.json")["dispatchUserAction"], "磁盘满了也先跑这一次")
+        self.assertEqual(self.dispatched_request(said)["userAction"], "磁盘满了也先跑这一次")
+        # continue's words authorize continuing, not running without a checkpoint.
+        child, _ = agent.create_workflow(self.root / "child", self.file, self.root, self.ident, self.doc, "Codex",
+            parent=self.directory, user_action="continue")
+        self.assertNotIn("userAction", self.dispatched_request(child))
+
+    def test_run_user_action_flag_is_verbatim_and_never_blank(self):
+        for argv, expected in (([], None), (["--user-action", "就跑这一次"], "就跑这一次")):
+            with self.subTest(argv=argv), patch.object(agent, "bind"), patch.object(agent.entry, "LocalBridge"), \
+                 patch.object(agent, "identity", return_value=(dict(self.ident), {})), \
+                 patch.object(agent, "document_state", return_value=self.doc), \
+                 patch.object(agent, "create_workflow", return_value=(self.directory, self.wf)) as create, \
+                 patch.object(agent, "launch_worker", return_value={"state": "submitted-to-worker"}), \
+                 patch("sys.stdout", io.StringIO()):
+                agent.main(["run", "--session", "s1", "--file", str(self.file), "--cwd", str(self.root),
+                    "--workflow-dir", str(self.root / "w"), "--agent-name", "Codex", *argv])
+            self.assertEqual(create.call_args.kwargs["dispatch_user_action"], expected)
+        for blank in ("", "   "):
+            with self.subTest(blank=blank), patch.object(agent, "create_workflow") as create, \
+                 patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as failure:
+                agent.main(["run", "--session", "s1", "--file", str(self.file), "--cwd", str(self.root),
+                    "--workflow-dir", str(self.root / "w"), "--agent-name", "Codex", "--user-action", blank])
+            self.assertEqual(failure.exception.code, 2)
+            create.assert_not_called()
+
     def test_endpoint_whitelist_rejects_wrong_methods_and_unsafe_shapes(self):
         bridge = agent.entry.LocalBridge.__new__(agent.entry.LocalBridge)
         for url, data in [("/soft-stop", {}), ("/agent-stop", None), ("/proposals/../x", None), ("/agent-runs/id?x=1", None), ("/proposals/id", {}), ("/status", {})]:

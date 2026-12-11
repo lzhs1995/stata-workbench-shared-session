@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
+const { ampleDisk, writePeak } = require("../tests/fixtures/checkpoint-disk");
 const crypto = require("node:crypto");
 const acorn = require("acorn");
 const walk = require("acorn-walk");
@@ -13,6 +14,7 @@ const core = require("./stop_checkpoint_core");
 const guard = require("./prerun_stage_guard");
 const { patchBundle, MARKER, START, END } = require("./apply_bridge_prerun_failure_patch");
 const fingerprint = require("./finalize_bundle_identity");
+const { revertAfter } = require("./later_bundle_patches");
 
 const bundle = fs.readFileSync(path.join(__dirname, "..", "dist", "extension.js"), "utf8");
 const legacy = process.argv.includes("--expect-legacy");
@@ -63,8 +65,9 @@ async function run(mode, expected, options = {}) {
   const stateMap = new Map();
   context = {
     __codexWindowTempDir: dir,
-    __run: "fixture", __runId: "request-fixture", __cwd: dir, __patch: "test", __res: {},
-    require: name => name === "node:os" ? { tmpdir: () => dir } : require(name),
+    __recoveryKind: null, __p: {}, __run: "fixture", __runId: "request-fixture", __cwd: dir, __patch: "test", __res: {},
+    require: name => name === "../scripts/disk_admission_core" ? ampleDisk(dir) :
+      name === "node:os" ? { tmpdir: () => dir } : require(name),
     __codexStopCheckpointRef: coreRef,
     __codexPreRunSnapshots: new Map(),
     __codexPreRunGuardRef: {
@@ -94,6 +97,7 @@ async function run(mode, expected, options = {}) {
       if (mode === "transport-rejected") return Promise.reject(new Error("fixture transport rejection"));
       const paths = core.checkpointPaths(snapshot);
       if (mode !== "snapshot-timeout" && mode !== "drain-failed") {
+        writePeak(snapshot);
         fs.writeFileSync(snapshot.path, datasetBytes);
         fs.writeFileSync(paths.snapshotReadyPath, `ready\t${snapshot.checkpointNonce}\tdata\n`);
         if (mode !== "incomplete") {
@@ -106,7 +110,7 @@ async function run(mode, expected, options = {}) {
       }
       return Promise.resolve({ success: true, rc: 0 });
     } },
-    JA: { statSync: file => {
+    JA: { existsSync: fs.existsSync, statSync: file => {
       calls.stat++;
       if (!legacy) {
         assert.equal(context.__codexActivePreRunSnapshot.transportPromiseSettled, true);
@@ -178,11 +182,14 @@ async function run(mode, expected, options = {}) {
     ]) await run(mode, status);
     await run("stat-throws", 500, { stopOwned: true });
     await run("incomplete", 500, { stopOwned: true });
-    assert.equal(patchBundle(bundle), bundle, "byte idempotence");
+    // D0 owns the currently shipped stat call. Replay the original exact anchor
+    // on the last layer that contained it, after exercising the final bundle.
+    const base = revertAfter(bundle, "./apply_native_graph_delta_patch");
+    assert.equal(patchBundle(base), base, "byte idempotence");
     assert.equal(fingerprint.verify(bundle).ok, true);
     assert.throws(() => patchBundle("/* " + MARKER + " */"), /anchor/);
-    assert.throws(() => patchBundle(bundle + block), /ambiguous/);
-    assert.throws(() => patchBundle(bundle.replace("{allowFallback:false}", "{allowFallback:true}")), /anchor/);
+    assert.throws(() => patchBundle(base + block), /ambiguous/);
+    assert.throws(() => patchBundle(base.replace("{allowFallback:false}", "{allowFallback:true}")), /anchor/);
     console.log(JSON.stringify({ verdict: "PASS", cases, bundleSha256:
       crypto.createHash("sha256").update(bundle).digest("hex"),
       realComponents: ["bundle pre-run block", "bundle outer HTTP failure handler", "bundle graph UI cleanup", "beginAtomic", "completeAtomic", "guardStage"], liveStata: false }));

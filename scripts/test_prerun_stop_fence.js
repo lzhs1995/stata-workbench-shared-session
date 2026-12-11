@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
+const { ampleDisk, writePeak } = require("../tests/fixtures/checkpoint-disk");
 const fingerprint = require("./finalize_bundle_identity");
 const fence = require("./apply_prerun_stop_fence_patch");
 const core = require("./stop_checkpoint_core");
@@ -51,6 +52,7 @@ const BLOCKS = {
   bridge: ["let __codexBridgePreRunSnapshot=null;try{", "/* codex patch rc.7.10.36: visible bridge snapshots pre-run dataset */"],
 };
 function writeSnapshot(snap) {
+  writePeak(snap);
   fs.writeFileSync(snap.path, Buffer.alloc(600));
   fs.writeFileSync(snap.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tdata\n`);
 }
@@ -89,8 +91,9 @@ async function runBlock(source, which, name) {
     __codexFinishGraphRunNoExport() {}, __codexGraphMark() {},
     __codexStataString: v => String(v).replace(/\\/g, "/"),
     RI: m => logs.push(String(m)), JA: fs, Gg: { failStreamingEntry() {} },
-    require: id => id === "node:os" ? { tmpdir: () => tmp } : require(id),
-    r: runId, C: tmp, __run: runId, __cwd: tmp, __codexPreparedBridgeRun: null,
+    require: id => id === "../scripts/disk_admission_core" ? ampleDisk(tmp) :
+      id === "node:os" ? { tmpdir: () => tmp } : require(id),
+    r: runId, C: tmp, __recoveryKind: null, __p: {}, __run: runId, __cwd: tmp, __codexPreparedBridgeRun: null,
     __codexHumanFileResetGeneration: 2, __codexBridgeResetGeneration: 2,
   });
   // 与 __codexSoftStop 开头相同：generation +1、记 supersede、标记 snapshot 归 Stop 所有。

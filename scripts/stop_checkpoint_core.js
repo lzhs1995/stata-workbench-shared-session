@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { rcTransparent } = require("./stata_probe_shell_core");
+const disk = require("./disk_admission_core");
 
 const STATA_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 // Only a transport sanity check. Stata, not JavaScript's Unicode categories,
@@ -65,6 +66,7 @@ function checkpointPaths(snapshot) {
     graphsPath: path.join(stateDir, "graphs.txt"),
     currentGraphPath: path.join(stateDir, "current_graph.txt"),
     defaultGraphObjectPath: path.join(stateDir, "default_graph_object.txt"),
+    peakPath: path.join(stateDir, "disk_peak.txt"),
   };
 }
 
@@ -277,8 +279,151 @@ function snapshotCode(snapshot, stataString) {
   return rcTransparent(code);
 }
 
-function atomicCheckpointCode(snapshot, stataString) {
-  return snapshotCode(snapshot, stataString) + checkpointCode(snapshot, stataString);
+// v0.2.2 D0 peak gate. Runs first in the atomic checkpoint, bounds every byte
+// the checkpoint is about to write, and lets it write only when that bound is
+// below the budget Node computed from two free-space samples. It writes one
+// record, `peak <nonce> <bytes|unknown> <go>`, and leaves _rc and r() as the
+// user run left them. Calibrated on StataNow 19.5 MP macOS
+// (lead-20261208/v022-d0-restore-throughput-20261210):
+// - data: N x c(width) covers the observations (c(width) is the aligned
+//   in-memory width, at least the file width), and memory's r(data_strl_u)
+//   covers the strL blocks (2,000,000 obs, 200,000 strLs: .dta 119,293,290
+//   bytes against 56,000,000 + 77,288,895). With unchanged data the source
+//   file size is a lower bound too.
+// - estimates: r(stata_sr_a) plus 64 KB per stored estimate (two 402-coefficient
+//   .ster files, 1,499,630 bytes, against 1,992,189).
+// - value labels and characteristics: twice r(data_etc_u) (7,316,604 in memory
+//   for about 8.4 MB in the file).
+// - graphs: twice each serset's N x width plus 64 KB per graph (2,000,000
+//   points: 32,005,302 bytes).
+// memory's r() values are hidden results; when they are missing the bound
+// is unknown and nothing is written.
+const PEAK_BYTES_PER_ARTIFACT = 65536;
+const PEAK_BYTES_PER_GLOBAL = 256;
+const SERSET_SCAN_GAP = 2000;
+const SERSET_SCAN_MAX = 100000;
+
+function peakGateCode(snapshot, stataString, budgetBytes) {
+  const paths = checkpointPaths(snapshot);
+  const nonce = checkpointNonce(snapshot);
+  if (!nonce) throw new Error("checkpoint nonce missing or malformed");
+  if (!Number.isSafeInteger(budgetBytes) || budgetBytes <= 0) throw new Error("peak gate needs a positive byte budget");
+  const q = (value) => safeStataPath(value, stataString);
+  const peak = "scalar(`__wb_dk_peak')";
+  const add = (term) => `scalar \`__wb_dk_peak' = ${peak} + ${term}`;
+  const code = [
+    "nobreak {",
+    "tempname __wb_dk_r __wb_dk_fh __wb_dk_peak __wb_dk_orig __wb_dk_frame",
+    "_return hold `__wb_dk_r'",
+    "local __wb_disk_go = 0",
+    "capture noisily {",
+    "    quietly memory",
+    "    scalar `__wb_dk_peak' = r(stata_sr_a)",
+    "    mata: st_local(\"__wb_dk_frames\", invtokens(st_framedir()'))",
+    "    foreach __wb_dk_f of local __wb_dk_frames {",
+    "        frame `__wb_dk_f' {",
+    "            quietly memory",
+    "            scalar `__wb_dk_orig' = c(N)*c(width) + 2048*c(k) + 1048576 + r(data_strl_u) + 2*r(data_etc_u)",
+    "            if c(changed) == 0 & `\"`c(filename)'\"' != \"\" {",
+    "                if regexm(`\"`c(filename)'\"', \"^[A-Za-z][A-Za-z0-9+.-]*://\") error 601",
+    "                file open `__wb_dk_fh' using `\"`c(filename)'\"', read binary",
+    "                file seek `__wb_dk_fh' eof",
+    "                file seek `__wb_dk_fh' query",
+    "                if scalar(`__wb_dk_orig') < . scalar `__wb_dk_orig' = max(scalar(`__wb_dk_orig'), r(loc) + 1048576)",
+    "                file close `__wb_dk_fh'",
+    "            }",
+    "            scalar `__wb_dk_peak' = scalar(`__wb_dk_peak') + scalar(`__wb_dk_orig')",
+    "        }",
+    "    }",
+    "    local __wb_dk_names : all globals",
+    "    foreach __wb_dk_name of local __wb_dk_names {",
+    `        mata: st_numscalar(st_local("__wb_dk_peak"), st_numscalar(st_local("__wb_dk_peak")) + 2*strlen(st_global(st_local("__wb_dk_name"))) + ${PEAK_BYTES_PER_GLOBAL})`,
+    "    }",
+    "    quietly est_expand _all",
+    "    local __wb_dk_n : word count `r(names)'",
+    `    ${add(`${PEAK_BYTES_PER_ARTIFACT}*\`__wb_dk_n'`)}`,
+    "    quietly graph dir, memory",
+    "    local __wb_dk_n : word count `r(list)'",
+    // Serset ids are reused lowest first but have holes after graph drop:
+    // scan to the last id found (or the current one) plus a gap, and give up
+    // (unknown) past the cap. StataNow 19.5 holds at most 2000 sersets (the
+    // 2001st is r(1001) "too many sersets"), so ids 0-1999 are always covered
+    // (calibration s8: 2000 graphs, 1999 dropped, the one left at id 1999).
+    // Each serset is loaded into a scratch frame, so string marker labels
+    // count at their real width.
+    "    if `__wb_dk_n' > 0 {",
+    `        ${add(`${PEAK_BYTES_PER_ARTIFACT}*\`__wb_dk_n'`)}`,
+    "        local __wb_dk_cur = -1",
+    "        capture serset",
+    "        if _rc == 0 & r(id) < . local __wb_dk_cur = r(id)",
+    "        local __wb_dk_i = 0",
+    "        local __wb_dk_last = `__wb_dk_cur'",
+    "        frame create `__wb_dk_frame'",
+    `        while \`__wb_dk_i' <= \`__wb_dk_last' + ${SERSET_SCAN_GAP} & \`__wb_dk_i' <= ${SERSET_SCAN_MAX} {`,
+    "            capture serset set `__wb_dk_i'",
+    "            if _rc == 0 {",
+    "                frame `__wb_dk_frame': quietly serset use, clear",
+    `                frame \`__wb_dk_frame': ${add("2*c(N)*c(width)")}`,
+    "                if `__wb_dk_i' > `__wb_dk_last' local __wb_dk_last = `__wb_dk_i'",
+    "            }",
+    "            local ++__wb_dk_i",
+    "        }",
+    "        frame drop `__wb_dk_frame'",
+    `        if \`__wb_dk_i' <= \`__wb_dk_last' + ${SERSET_SCAN_GAP} scalar \`__wb_dk_peak' = .`,
+    "        if `__wb_dk_cur' >= 0 capture serset set `__wb_dk_cur'",
+    "    }",
+    "}",
+    "local __wb_dk_rc = _rc",
+    // Bound simultaneous replacement copies, including saved estimates and graphs.
+    "scalar `__wb_dk_peak' = 2*scalar(`__wb_dk_peak')",
+    "capture file close `__wb_dk_fh'",
+    "capture frame drop `__wb_dk_frame'",
+    "local __wb_dk_known = (`__wb_dk_rc' == 0 & " + peak + " < .)",
+    `if \`__wb_dk_known' & ${peak} < ${budgetBytes} local __wb_disk_go = 1`,
+    "capture noisily {",
+    `    file open \`__wb_dk_fh' using "${q(paths.peakPath)}", write text replace`,
+    `    file write \`__wb_dk_fh' "peak" _tab "${nonce}" _tab`,
+    `    if \`__wb_dk_known' file write \`__wb_dk_fh' %21.0f (${peak})`,
+    "    if !`__wb_dk_known' file write `__wb_dk_fh' \"unknown\"",
+    "    file write `__wb_dk_fh' _tab \"`__wb_disk_go'\" _n",
+    "    file close `__wb_dk_fh'",
+    "}",
+    // Without the record Node cannot tell a gated skip from a lost one.
+    "if _rc != 0 local __wb_disk_go = 0",
+    "capture _return restore `__wb_dk_r'",
+    "local __wb_dk_r_rc = _rc",
+    "}",
+    "if `__wb_dk_r_rc' != 0 exit `__wb_dk_r_rc'",
+    "",
+  ].join("\n");
+  return rcTransparent(code);
+}
+
+const PEAK_RECORD = /^peak\t([0-9a-f]{32})\t *(?:([0-9]{1,21})|unknown)\t([01])\r?\n?$/;
+
+function peakRecord(snapshot) {
+  const nonce = checkpointNonce(snapshot);
+  if (!nonce) return null;
+  try {
+    const file = checkpointPaths(snapshot).peakPath;
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > 128) return null;
+    const match = PEAK_RECORD.exec(fs.readFileSync(file, "utf8"));
+    if (!match || match[1] !== nonce) return null;
+    const parsed = match[2] === undefined ? null : Number(match[2]);
+    const peakBytes = Number.isSafeInteger(parsed) ? parsed : null;
+    return { peakBytes, go: peakBytes !== null && match[3] === "1" };
+  } catch {
+    return null;
+  }
+}
+
+// options.budgetBytes: the D0 write budget. Without it the checkpoint is
+// unconditional, as before D0.
+function atomicCheckpointCode(snapshot, stataString, options = {}) {
+  const code = snapshotCode(snapshot, stataString) + checkpointCode(snapshot, stataString);
+  if (options.budgetBytes === undefined) return code;
+  return peakGateCode(snapshot, stataString, options.budgetBytes) + "if `__wb_disk_go' == 1 {\n" + code + "}\n";
 }
 
 function initializeCheckpoint(snapshot, options = {}) {
@@ -325,6 +470,79 @@ function finalizeCheckpoint(snapshot, result) {
   return snapshot;
 }
 
+// D0: the gate record decides whether a checkpoint is coming. While the
+// checkpoint is still writing, its measured peak is reserved on the volume.
+function settleDiskGate(snapshot, mayReserve) {
+  const pending = snapshot && snapshot.diskPending;
+  if (!pending) return null;
+  const record = peakRecord(snapshot);
+  if (!record) return null;
+  snapshot.diskPending = null;
+  const decision = disk.decide({ samples: pending.samples, reservedBytes: pending.reservedBytes,
+    peak: record.peakBytes, route: pending.route, userAction: pending.userAction });
+  if (record.go && decision.checkpoint !== "write") throw new Error("checkpoint exceeds reserved disk budget");
+  if (record.go) {
+    // Stata wrote against the same budget, so the decision agrees; the
+    // checkpoint on disk is what counts either way.
+    const { status, reason, warning, ...written } = decision;
+    snapshot.disk = { ...written, dispatch: true, checkpoint: "write" };
+    if (mayReserve && snapshot.diskReservation && record.peakBytes !== null) {
+      // The full budget was reserved before dispatch. Keep it if shrinking fails.
+      try { disk.updateReservation(snapshot.diskReservation, record.peakBytes); } catch { /* still reserved */ }
+    }
+  } else {
+    if (decision.checkpoint === "write") throw new Error("checkpoint disk decision inconsistent");
+    snapshot.disk = decision;
+  }
+  snapshot.checkpoint = snapshot.disk.checkpoint;
+  return record;
+}
+
+// D0 second sample, right before the checkpoint writes. Returns the write
+// budget for the peak gate, or { skip: true } when nothing may be written.
+function diskBudget(snapshot, admission) {
+  if (!admission) return {};
+  const pending = {
+    route: admission.route,
+    userAction: admission.userAction,
+    volume: admission.volume,
+    samples: Array.isArray(admission.samples) ? admission.samples.slice() : [],
+    reservedBytes: admission.reservedBytes,
+    reservationDir: admission.reservationDir,
+    processAlive: admission.processAlive,
+  };
+  if (admission.decision && admission.decision.checkpoint === "write") {
+    pending.samples.push(disk.sampleAvailableBytes(path.dirname(snapshot.path), admission));
+    const proposed = disk.writeBudgetBytes(pending.samples, 0);
+    if (Number.isSafeInteger(proposed) && proposed > 0) {
+      // Publish an upper bound first. Every concurrent writer must now count
+      // this claim, even while Stata is still measuring its own checkpoint.
+      try {
+        snapshot.diskReservation = disk.reserve(pending.volume, proposed, pending);
+        if (!snapshot.diskReservation) throw new Error("checkpoint reservation unavailable");
+        const others = disk.reservedBytes(pending.volume, { ...pending, excludeReservation: snapshot.diskReservation });
+        pending.reservedBytes = others === null || admission.reservedBytes === null ? null : Math.max(others, admission.reservedBytes);
+        const budget = disk.writeBudgetBytes(pending.samples, pending.reservedBytes);
+        if (Number.isSafeInteger(budget) && budget > 0) {
+          disk.updateReservation(snapshot.diskReservation, budget);
+          snapshot.diskPending = pending;
+          return { budgetBytes: budget };
+        }
+      } catch { pending.reservedBytes = null; }
+      disk.release(snapshot.diskReservation);
+      snapshot.diskReservation = null;
+    }
+  }
+  // Low already: nothing goes to Stata, and 0 is the peak's lower bound.
+  snapshot.disk = {
+    ...disk.decide({ samples: pending.samples, reservedBytes: pending.reservedBytes, peak: 0,
+      route: pending.route, userAction: pending.userAction }),
+    peakMeasured: false,
+  };
+  snapshot.checkpoint = snapshot.disk.checkpoint;
+  return { skip: true };
+}
+
 function waitForSnapshot(snapshot, workPromise, options = {}) {
   const pollMs = Number.isFinite(options.pollMs) ? Math.max(1, options.pollMs) : 20;
   let workSettled = false;
@@ -339,12 +557,21 @@ function waitForSnapshot(snapshot, workPromise, options = {}) {
         if (isSnapshotReady(snapshot)) {
           const stat = fs.statSync(snapshot.path);
           const ready = snapshotReadyRecord(snapshot);
+          settleDiskGate(snapshot, !workSettled);
+          if (snapshot.diskPending) throw new Error("checkpoint disk decision missing");
           Object.assign(snapshot, {
             bytes: stat.size,
             at: new Date().toISOString(),
             provisional: false,
             snapshotKind: ready.kind,
           });
+          if (snapshot.disk) snapshot.checkpoint = "write";
+          resolve(snapshot);
+          return;
+        }
+        // The D0 gate decided not to write: no snapshot is coming.
+        const gate = settleDiskGate(snapshot, !workSettled);
+        if (gate && !gate.go) {
           resolve(snapshot);
           return;
         }
@@ -467,11 +694,27 @@ function beginAtomic(options = {}) {
     throw new Error("atomic checkpoint requires snapshot.path and runSelection");
   }
   initializeCheckpoint(snapshot, { ...options, cleanStart: true });
-  snapshot.atomicDispatchCount = Number(snapshot.atomicDispatchCount || 0) + 1;
   snapshot.fallbackDispatchCount = 0;
   const runId = `pre-run-full-state-${String(snapshot.runId || Date.now())}`;
+  const budget = diskBudget(snapshot, options.disk);
+  if (budget.skip) {
+    const complete = Promise.resolve({ snapshot, result: null });
+    trackTransport(snapshot, complete, { runId, sourceMode: options.sourceMode });
+    return {
+      runId,
+      snapshot,
+      snapshotReady: Promise.resolve(snapshot),
+      complete,
+      runSelection: options.runSelection,
+      stataString: options.stataString,
+      cwd: options.cwd,
+      sourceMode: options.sourceMode,
+      fallbackDispatchCount: 0,
+    };
+  }
+  snapshot.atomicDispatchCount = Number(snapshot.atomicDispatchCount || 0) + 1;
   const workPromise = Promise.resolve().then(() => options.runSelection(
-    atomicCheckpointCode(snapshot, options.stataString),
+    atomicCheckpointCode(snapshot, options.stataString, { budgetBytes: budget.budgetBytes }),
     {
       normalizeResult: true,
       includeGraphs: false,
@@ -484,8 +727,12 @@ function beginAtomic(options = {}) {
   const snapshotReady = waitForSnapshot(snapshot, workPromise, options);
   snapshotReady.catch(() => {});
   const complete = workPromise.then(
-    (result) => ({ snapshot: finalizeCheckpoint(snapshot, result), result }),
+    (result) => {
+      disk.release(snapshot.diskReservation);
+      return { snapshot: finalizeCheckpoint(snapshot, result), result };
+    },
     (error) => {
+      disk.release(snapshot.diskReservation);
       snapshot.stateError = error?.message || String(error);
       throw error;
     }
@@ -496,6 +743,7 @@ function beginAtomic(options = {}) {
     snapshot,
     snapshotReady,
     complete,
+    diskAdmission: options.disk,
     runSelection: options.runSelection,
     stataString: options.stataString,
     cwd: options.cwd,
@@ -509,6 +757,10 @@ async function completeAtomic(atomic, options = {}) {
     throw new Error("invalid atomic checkpoint handle");
   }
   const completed = await atomic.complete;
+  settleDiskGate(completed.snapshot, false);
+  if (completed.snapshot.diskPending) throw new Error("checkpoint disk decision missing");
+  // D0 skipped the checkpoint on purpose; no fallback may write one.
+  if (completed.snapshot.checkpoint === disk.SKIPPED_LOW_DISK) return completed.snapshot;
   if (completed.snapshot.stateComplete) return completed.snapshot;
   const fallback = typeof options.legacyRunSelection === "function"
     ? options.legacyRunSelection
@@ -516,13 +768,30 @@ async function completeAtomic(atomic, options = {}) {
   if (typeof fallback === "function") {
     atomic.fallbackDispatchCount += 1;
     completed.snapshot.fallbackDispatchCount = atomic.fallbackDispatchCount;
-    await enrich({
-      snapshot: completed.snapshot,
-      runSelection: fallback,
-      stataString: options.stataString || atomic.stataString,
-      cwd: options.cwd || atomic.cwd,
-      sourceMode: options.sourceMode || atomic.sourceMode,
-    });
+    const snap = completed.snapshot;
+    if (atomic.diskAdmission) {
+      // The original transport has released its budget. Other windows may
+      // have started in the meantime. Re-admit before the fallback write.
+      const peak = snap.disk && snap.disk.peakBytes;
+      const admission = disk.admit({ ...atomic.diskAdmission, sourceMode: snap.sourceMode, runId: snap.runId });
+      const budget = diskBudget(snap, admission);
+      snap.diskPending = null;
+      if (!Number.isSafeInteger(peak) || budget.skip || peak >= budget.budgetBytes) {
+        disk.release(snap.diskReservation);
+        throw new Error("insufficient disk budget for checkpoint fallback");
+      }
+    }
+    try {
+      await enrich({
+        snapshot: completed.snapshot,
+        runSelection: fallback,
+        stataString: options.stataString || atomic.stataString,
+        cwd: options.cwd || atomic.cwd,
+        sourceMode: options.sourceMode || atomic.sourceMode,
+      });
+    } finally {
+      disk.release(snap.diskReservation);
+    }
   }
   if (!completed.snapshot.stateComplete) {
     throw new Error(completed.snapshot.stateError || "atomic checkpoint state incomplete");
@@ -772,6 +1041,18 @@ function shouldCleanupAfterFailure(snapshot) {
 function softStopReadiness(restore, hardReset) {
   try {
     if (restore && restore.ok === true) {
+      // D0: the checkpoint was skipped for low disk and the run was told so.
+      // Stop interrupted it; data in memory stays as the run left it.
+      if (restore.checkpoint === disk.SKIPPED_LOW_DISK) {
+        return {
+          ready: true,
+          readinessState: "ready",
+          readinessReason: "soft-stop-no-checkpoint",
+          lastClientError: null,
+          recoveryClass: "INTERRUPTED_NOT_RESTORED",
+          continuityLost: null,
+        };
+      }
       const degraded = restore.degraded;
       const skippedEstimates = Number(degraded && degraded.skippedEstimates);
       const skippedGraphs = Number(degraded && degraded.skippedGraphs);
@@ -876,7 +1157,17 @@ const WIN32_RESTORE_MS_PER_ESTIMATE = 400;
 const WIN32_RESTORE_MS_PER_GRAPH = 3000;
 const WIN32_RESTORE_CEILING_MS = 300000;
 
-function restoreTimeoutMs(snapshot, platform = process.platform) {
+// v0.2.2 D0：数据集字节项 bytes / writeSpeed × 1.5，加在上面的天花板之外。
+// 天花板只管 estimates/graphs 的逐条重建；数据集大小不受它截断，否则 10 GB 的
+// .dta 也只给 45 s。2026-12-10 macOS StataNow 19.5 MP 实测（lead-20261208/
+// v022-d0-restore-throughput-20261210/d0_result.tsv，400,006,955 字节 ×3）：
+// save 0.834–1.086 s（368–480 MB/s），use 0.055–0.097 s。写是慢的一侧，所以按
+// 写速计。常量取 50 MB/s，约为实测最慢 save 的 1/7，给 Windows 实时扫描与
+// 冷缓存留余量；Windows 实测前不放宽。
+const CHECKPOINT_WRITE_BYTES_PER_SECOND = 50000000;
+const RESTORE_BYTES_SLACK = 1.5;
+
+function artifactRestoreTimeoutMs(snapshot, platform = process.platform) {
   const estimateCount = Number(snapshot && snapshot.estimateCount);
   const graphCount = Number(snapshot && snapshot.graphCount);
   const estimates = Number.isFinite(estimateCount) && estimateCount > 0 ? estimateCount : 0;
@@ -886,6 +1177,16 @@ function restoreTimeoutMs(snapshot, platform = process.platform) {
       RESTORE_BASE_MS + estimates * WIN32_RESTORE_MS_PER_ESTIMATE + graphs * WIN32_RESTORE_MS_PER_GRAPH);
   }
   return Math.min(RESTORE_CEILING_MS, RESTORE_BASE_MS + (estimates + graphs) * RESTORE_MS_PER_ARTIFACT);
+}
+
+function byteRestoreTimeoutMs(snapshot) {
+  const bytes = Number(snapshot && snapshot.bytes);
+  if (!Number.isFinite(bytes) || bytes <= 0) return 0;
+  return Math.ceil(bytes / CHECKPOINT_WRITE_BYTES_PER_SECOND * 1000 * RESTORE_BYTES_SLACK);
+}
+
+function restoreTimeoutMs(snapshot, platform = process.platform) {
+  return artifactRestoreTimeoutMs(snapshot, platform) + byteRestoreTimeoutMs(snapshot);
 }
 
 // ===================================================================
@@ -921,10 +1222,12 @@ function hardRestoreTimeoutMs(snapshot, platform = process.platform) {
   return Math.ceil(restoreTimeoutMs(snapshot, platform) * ESCALATION_SLACK);
 }
 
+// 重连与数据集大小无关，只跟有天花板的那一部分走；否则大数据集会把 L2
+// reconnect 推过 L3 的静态值，破坏下面的单调判据。
 function reconnectTimeoutMs(snapshot, platform = process.platform) {
   return Math.max(
     RECONNECT_FLOOR_MS,
-    Math.ceil(restoreTimeoutMs(snapshot, platform) / RECONNECT_DIVISOR)
+    Math.ceil(artifactRestoreTimeoutMs(snapshot, platform) / RECONNECT_DIVISOR)
   );
 }
 
@@ -967,6 +1270,8 @@ function escalationLadder(snapshot, platform = process.platform, env = process.e
 
 function cleanup(snapshot) {
   if (!snapshot) return;
+  // A still-writing transport releases its reservation when it settles.
+  if (!snapshot.transportPromiseAttached || snapshot.transportPromiseSettled) disk.release(snapshot.diskReservation);
   if (snapshot.path && fs.existsSync(snapshot.path)) fs.unlinkSync(snapshot.path);
   const stateDir = snapshot.stateDir || (snapshot.path ? `${snapshot.path}.state` : null);
   if (stateDir && fs.existsSync(stateDir)) fs.rmSync(stateDir, { recursive: true, force: true });
@@ -1001,6 +1306,8 @@ function publicSummary(snapshot) {
     transportPromiseOutcome: snapshot.transportPromiseOutcome || null,
     transportSettlementAt: snapshot.transportSettlementAt || null,
     transportPromiseError: snapshot.transportPromiseError || null,
+    checkpoint: snapshot.checkpoint || null,
+    disk: disk.publicDecision(snapshot),
   };
 }
 
@@ -1032,6 +1339,11 @@ module.exports = {
   restoreCode,
   restorePlan,
   restoreTimeoutMs,
+  artifactRestoreTimeoutMs,
+  byteRestoreTimeoutMs,
+  peakGateCode,
+  peakRecord,
+  CHECKPOINT_WRITE_BYTES_PER_SECOND,
   WIN32_RESTORE_CEILING_MS,
   snapshotReadyRecord,
   snapshotCode,

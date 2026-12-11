@@ -75,7 +75,8 @@ def document_state(bridge, ident, file):
     return doc
 
 
-def create_workflow(directory, file, cwd, ident, document, agent_name, timeout=3600, parent=None, user_action=None, continuation_of=None):
+def create_workflow(directory, file, cwd, ident, document, agent_name, timeout=3600, parent=None, user_action=None, continuation_of=None,
+                    dispatch_user_action=None):
     directory = Path(directory).absolute()
     file = Path(file).resolve(strict=True)
     cwd = Path(cwd).resolve(strict=True)
@@ -95,6 +96,9 @@ def create_workflow(directory, file, cwd, ident, document, agent_name, timeout=3
         "timeout": timeout, "stateRoot": str(entry.STATE_ROOT), "createdAtEpoch": time.time(),
         "parentWorkflow": str(parent) if parent else None, "userAction": user_action,
         "continuationOf": continuation_of,
+        # v0.2.2 D0: the user's words for one run without a pre-run checkpoint
+        # when free disk after it would be at or below 20 GB (run --user-action).
+        "dispatchUserAction": dispatch_user_action,
         "receipt": str(directory / "receipt")}
     write(directory / "source.do", source)
     write(directory / "workflow.json", workflow)
@@ -158,6 +162,8 @@ def worker(directory, execute=shared.execute_once):
         request = {"code": entry.host.stata_file_command(directory / "source.do"), "cwd": workflow["cwd"],
             "source": "agent", "agentId": "workbench-agent", "agentName": workflow["agentName"],
             "label": workflow["workflowId"], "agentWorkflow": binding}
+        if workflow.get("dispatchUserAction"):
+            request["userAction"] = workflow["dispatchUserAction"]
         with ExitStack() as stack:
             # Ordinary windows may share one VS Code profile. Serialize by the
             # pinned session, leaving an independent window's model runnable.
@@ -339,6 +345,8 @@ def main(argv=None):
     run.add_argument("--session", required=True); run.add_argument("--file", type=Path, required=True)
     run.add_argument("--cwd", type=Path, required=True); run.add_argument("--workflow-dir", type=Path, required=True)
     run.add_argument("--agent-name", type=shared.agent_name, required=True); run.add_argument("--timeout", type=int, default=3600)
+    run.add_argument("--user-action", help="verbatim user words allowing this one run without a pre-run checkpoint when free "
+        "disk after it would be at or below 20 GB (refusal reasonCode low-disk-no-checkpoint); never inferred")
     for name in ("stop", "reconcile", "continue", "propose-edit", "_worker"):
         command = commands.add_parser(name); command.add_argument("--workflow", type=Path, required=True)
         if name in ("stop", "continue"):
@@ -369,11 +377,14 @@ def main(argv=None):
     elif args.command == "run":
         if args.timeout < 1:
             parser.error("positive timeout required")
+        if args.user_action is not None and not args.user_action.strip():
+            parser.error("--user-action must be the user's words, not blank")
         bind(args.session)
         bridge = entry.LocalBridge(); ident, _ = identity(bridge)
         file = args.file.resolve(strict=True)
         doc = document_state(bridge, ident, file)
-        directory, _ = create_workflow(args.workflow_dir, file, args.cwd, ident, doc, args.agent_name, args.timeout)
+        directory, _ = create_workflow(args.workflow_dir, file, args.cwd, ident, doc, args.agent_name, args.timeout,
+            dispatch_user_action=args.user_action)
         output = launch_worker(directory)
     elif args.command == "_worker":
         output = worker(args.workflow)

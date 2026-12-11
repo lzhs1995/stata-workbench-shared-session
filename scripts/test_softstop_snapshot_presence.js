@@ -18,9 +18,10 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wb-softstop-presence-"));
 
 try {
   assert.equal(fingerprint.verify(bundle).ok, true);
-  const layer = patch.revertBundle(bundle);
-  assert.equal(patch.patchBundle(layer), bundle, "replay reproduces the sealed layer");
-  assert.equal(patch.revertBundle(bundle), layer, "inverse restores the prior layer");
+  const sealed = require("./test_daily_bundle_helpers").historicalLayer(bundle, "./apply_softstop_snapshot_presence_patch");
+  const layer = patch.revertBundle(sealed);
+  assert.equal(patch.patchBundle(layer), sealed, "replay reproduces the sealed layer");
+  assert.equal(patch.revertBundle(sealed), layer, "inverse restores the prior layer");
   assert.equal(previousPatch.patchBundle(layer), layer, "previous patch remains byte-idempotent");
 
   const nonce = "a".repeat(32);

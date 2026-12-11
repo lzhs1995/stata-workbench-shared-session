@@ -2,8 +2,9 @@
 "use strict";
 
 // Workbench 0.2.2 A1+A2. Runs the real graph preparation and post-run export
-// functions of the packaged bundle, and of the same bundle with only this layer
-// reverted as the negative control. Graph instrumentation, temp-copy writers,
+// functions of the packaged bundle at its default graph setting. The negative
+// control uses the bytes that preceded native graph delta in the replay chain.
+// Graph instrumentation, temp-copy writers,
 // the guard and the engine are fixture boundaries; no Stata or UI starts.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -20,7 +21,8 @@ const delta = require("./graph_delta_core");
 const fingerprint = require("./finalize_bundle_identity");
 
 const bundle = fs.readFileSync(path.join(__dirname, "..", "dist", "extension.js"), "utf8");
-const reverted = patch.revertBundle(bundle);
+const sealed = later.revertAfter(bundle, "./apply_native_graph_delta_patch");
+const reverted = patch.revertBundle(sealed);
 const digest = text => crypto.createHash("sha256").update(text).digest("hex");
 const NAMES = ["__codexPrepareGraphRunCode", "__codexPrepareHumanFileGraphRun", "__codexGraphScanTextForCode",
   "__codexResolveSingleDoFilePath", "__codexShouldIncludeGraphs", "__codexIsComplexManualSelection",
@@ -54,6 +56,7 @@ function sandbox(source) {
   const context = {
     JA: fs, rg: path, process: { cwd: () => root, env: {} }, Date, Math, JSON, String, Number, RegExp,
     require: name => name === "os" ? { tmpdir: () => tmp } : require(name),
+    iA: { workspace: { getConfiguration: () => ({ get: (_key, defaultValue) => defaultValue }) } },
     __codexPreparedGraphRuns: new Map(), __codexGraphRunBaselines: new Map([["run-x", []]]),
     __codexGraphState: { version: 0 },
     __codexGraphMark: mark => calls.marks.push(mark), __codexGraphLog: line => calls.errors.push(line),
@@ -98,18 +101,20 @@ async function exercise(source) {
 
 (async () => {
   try {
-    // Layer identity: last LATER layer, exact inverse, idempotent, fail-closed.
-    assert.equal(later.LATER.at(-1), "./apply_native_graph_delta_patch");
-    assert.equal(later.LATER.at(-2), "./apply_cold_cancel_noop_patch");
+    // Native graph delta is replayed between cold cancel and disk admission.
+    const layer = later.LATER.indexOf("./apply_native_graph_delta_patch");
+    assert.ok(layer > 0);
+    assert.equal(later.LATER[layer - 1], "./apply_cold_cancel_noop_patch");
+    assert.equal(later.LATER[layer + 1], "./apply_disk_admission_patch");
     assert.equal(fingerprint.verify(bundle).ok, true);
-    assert.equal(patch.patchBundle(reverted), bundle, "revert/patch round trip is byte-exact");
-    assert.equal(patch.patchBundle(bundle), bundle, "byte idempotence");
+    assert.equal(patch.patchBundle(reverted), sealed, "revert/patch round trip is byte-exact");
+    assert.equal(patch.patchBundle(sealed), sealed, "byte idempotence");
     assert.ok(bundle.includes(patch.MARKER) && !reverted.includes(patch.MARKER));
     // Only the manifest sort comparison still names the old scope; nothing produces it.
     assert.ok(!bundle.includes("__codexBuildRunFileGraphExportCode") && !bundle.includes('Scope: "human-file-post-do-export"'));
     assert.ok(reverted.includes("function __codexBuildRunFileGraphExportCode("));
     assert.throws(() => patch.patchBundle(reverted + "\n" + patch.PAIRS[0][0]), /ambiguous/);
-    assert.throws(() => patch.patchBundle(bundle + "\n__codexBuildRunFileGraphExportCode"), /tail still present/);
+    assert.throws(() => patch.patchBundle(sealed + "\n__codexBuildRunFileGraphExportCode"), /tail still present/);
     assert.throws(() => patch.revertBundle(reverted), /missing/);
 
     const now = await exercise(bundle);

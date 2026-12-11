@@ -419,6 +419,27 @@ textarea#command-input:focus {
   gap: var(--space-xs);
 }
 
+/* Attribution and status stay visible while output is folded. */
+.run-origin {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.run-origin > span { overflow-wrap: anywhere; }
+.entry[data-origin-kind="human"] .run-origin { color: var(--text-primary); }
+.entry[data-origin-kind="agent"] .run-origin { color: var(--accent-primary, var(--text-primary)); }
+.run-error-code { color: var(--accent-error); }
+.run-origin button[hidden] { display: none; }
+.run-folded > .user-bubble,
+.run-folded .output-pane,
+.run-folded .output-tabs,
+.run-folded .output-search-bar,
+.run-folded .search-toggle { display: none !important; }
+
 /* Output Cards */
 .output-card {
   background: var(--bg-panel);

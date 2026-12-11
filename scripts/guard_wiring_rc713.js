@@ -67,11 +67,13 @@ const POLICY_TABLE = [
     ord: 2, id: "softstop-hard-restore", mode: "wrap", policy: "RECOVERY", runId: "\"soft-stop-hard-restore-\"+String(__runId||Date.now())",
     anchor:
       "_reconnectAttempt.error);let __retryAttempt=await Promise.race([Promise.resolve(",
+    finalAnchor: "extendRecoveryLimit(\"soft-stop-hard-restore-\"+String(__runId),__codexL2RestoreMs)}catch{}let __retryAttempt=await Promise.race([Promise.resolve(",
   },
   {
     ord: 3, id: "softstop-hard-restore-retry", mode: "wrap", policy: "RECOVERY", runId: "\"soft-stop-hard-restore-retry-\"+String(__runId||Date.now())",
     anchor:
       "or(__reconnectAttempt.error);__retryAttempt=await Promise.race([Promise.resolve(",
+    finalAnchor: "extendRecoveryLimit(\"soft-stop-hard-restore-retry-\"+String(__runId),__codexL2RestoreMs)}catch{}__retryAttempt=await Promise.race([Promise.resolve(",
   },
   {
     ord: 4, id: "softstop-quiescence", mode: "wrap", policy: "SHORT_INTERNAL", runId: "\"soft-stop-quiescence-\"+String(__runId||Date.now())",
@@ -91,12 +93,16 @@ const POLICY_TABLE = [
     structuralLong: "__codexBridgeLongRun",
     anchor:
       ".10.36: visible bridge snapshots pre-run dataset */try{let __codexBridgePromise=",
+    finalAnchor:
+      "__code=require(\"../scripts/optional_graph_capture\").materialize(__codexPreparedGraphRuns.get(__run)?.optionalGraph, __code);try{let __codexBridgePromise=",
   },
   {
     ord: 7, id: "manual-selection-run", mode: "wrap", policy: "PROGRESS", runId: "e",
     structuralLong: "__codexManualSelectionLongRun",
     anchor:
       "!__codexPreparedGraphRun.captureBaseline);try{let __codexManualSelectionPromise=",
+    finalAnchor:
+      "require(\"fs\").writeFileSync(__selPath,selected,\"utf8\");__execCode='do \"'+__selPath.split(\"\\\\\").join(\"/\")+'\"';}catch{__execCode=selected}}try{let __codexManualSelectionPromise=",
   },
   {
     ord: 9, id: "humanfile-prerun-atomic", mode: "core", policy: "ABSOLUTE-60s", guardKind: "guardStage",

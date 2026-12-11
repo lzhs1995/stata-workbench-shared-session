@@ -132,7 +132,31 @@ async function extractRuntime(destination) {
     fs.unlinkSync(deltaEntry);
     assert.throws(() => cp.execFileSync(process.execPath, ["-e", deltaProbe], probeOptions),
       error => /MODULE_NOT_FOUND/.test(String(error.stderr)));
+    // Resolve each helper from the extracted bundle. A fresh process for each
+    // negative control prevents require.cache from masking a missing member.
+    const loader = "const load = require('node:module').createRequire(" +
+      JSON.stringify(path.join(temporary, "extension/dist/extension.js")) + ");";
+    const helpers = {
+      optional_graph_capture: "assert.equal(typeof mod.prepare,'function');assert.equal(typeof mod.materialize,'function');",
+      disk_admission_core: "const d = mod.decide({samples:[20000000000],peak:0,route:'agent'});assert.equal(d.status,'REFUSED_NOT_DISPATCHED');",
+      visible_log_projection: "assert.equal(typeof mod.displayMessage,'function');assert.equal(typeof mod.displayPage,'function');",
+      terminal_setup_prompt: "assert.equal(typeof mod.setupPrompt,'function');",
+    };
+    const ado = 'scripts/__wb_gsnap.ado.in';
+    assert.deepEqual(fs.readFileSync(path.join(temporary, 'extension', ado)), fs.readFileSync(path.join(root, ado)));
+    for (const [name, check] of Object.entries(helpers)) {
+      const rel = '../scripts/' + name;
+      const file = path.join(temporary, 'extension/scripts', name + '.js');
+      assert.ok(bundle.includes(JSON.stringify(rel)) || bundle.includes("'" + rel + "'"), 'Bundle must reference ' + rel);
+      assert.deepEqual(fs.readFileSync(file), fs.readFileSync(path.join(root, 'scripts', name + '.js')));
+      const code = loader + "const assert=require('node:assert/strict');const mod=load(" + JSON.stringify(rel) + ");" + check;
+      cp.execFileSync(process.execPath, ['-e', code], probeOptions);
+      fs.unlinkSync(file);
+      assert.throws(() => cp.execFileSync(process.execPath, ['-e', code], probeOptions),
+        error => /MODULE_NOT_FOUND/.test(String(error.stderr)) && String(error.stderr).includes(rel));
+    }
     console.log(JSON.stringify({ verdict: "PASS", actualVsix: vsix,
+      verifiedHelpers: Object.keys(helpers), missingHelperControls: true,
       actualRuntimeRequire: true, missingResourceNegativeControl: true,
       nativeAdmissionModuleRequire: true, nativeDeactivationFragment: true,
       missingNativeModuleNegativeControl: true, privateEnvironmentModuleRequire: true,

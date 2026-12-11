@@ -2,7 +2,7 @@
   "name": "stata-workbench-shared-session",
   "displayName": "Stata Workbench Shared Session",
   "description": "Visible human-agent Stata sessions in VS Code: shared state, live output, reviewable edits and independent analysis windows.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "lzhs1995",
   "author": "LZHS and contributors",
   "license": "AGPL-3.0-or-later",
@@ -184,6 +184,12 @@
           "type": "string",
           "default": "",
           "description": "Path to the local Stata executable."
+        },
+        "stataMcp.graphs.keepReplacedUnnamed": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "description": "Keep earlier unnamed graphs in simple straight-line graph runs. The last graph follows native Stata behavior. Compound commands, ambiguous graph options and runs that modify the ado environment use native graph capture."
         },
         "stataMcp.restoreFinalSnapshotAfterGraphRouting": {
           "type": "boolean",

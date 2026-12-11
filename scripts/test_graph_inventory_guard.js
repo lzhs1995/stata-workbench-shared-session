@@ -6,13 +6,14 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
+const { ampleDisk } = require("../tests/fixtures/checkpoint-disk");
 const crypto = require("node:crypto");
 const acorn = require("acorn");
 const walk = require("acorn-walk");
 const guard = require("./execution_guard");
 const patch = require("./apply_graph_inventory_guard_patch");
 const preRun = require("./apply_bridge_prerun_failure_patch");
-const nativeDelta = require("./apply_native_graph_delta_patch");
+const { revertAfter } = require("./later_bundle_patches");
 const probeShell = require("./stata_probe_shell_core");
 
 const bundle = fs.readFileSync(path.join(__dirname, "..", "dist/extension.js"), "utf8");
@@ -43,7 +44,7 @@ assert.equal(declarations.size, 7);
 assert.ok(wrap && outer && snapshotCatch);
 const start = bundle.indexOf(preRun.START);
 const setup = bundle.slice(start, bundle.indexOf('let __os=require("node:os")', start));
-assert.match(setup, /try\{if\(__run&&globalThis\.__codexBeginGraphRun\)await __codexBeginGraphRun/);
+assert.match(setup, /if\(__run&&globalThis\.__codexBeginGraphRun\)await __codexBeginGraphRun/);
 const entry = `(async()=>{try{${setup}__checkpoint();__payload();}${snapshotCatch}}${outer}})()`;
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "graph-inventory-guard-"));
 const cases = [];
@@ -56,7 +57,9 @@ async function run(mode, expected, opts = {}) {
   const calls = { probe: 0, checkpoint: 0, payload: 0, cancel: 0, release: 0, failed: 0 };
   let pendingResolve, state, context;
   const ctx = {
-    require: name => name === "os" ? { tmpdir: () => dir } : require(name),
+    __codexWindowTempDir: dir,
+    require: name => name === "../scripts/disk_admission_core" ? ampleDisk(dir) :
+      name === "os" ? { tmpdir: () => dir } : require(name),
     rg: path,
     JA: { ...fs, mkdirSync: (...args) => {
       if (mode === "mkdir") throw new Error("fixture mkdir failure");
@@ -88,7 +91,7 @@ async function run(mode, expected, opts = {}) {
     __codexGraphLog: () => {},
     RI: () => {},
     busy: false,
-    __run: "business", __cwd: dir, __codexPreparedBridgeRun: { captureBaseline: true },
+    __recoveryKind: null, __p: {}, __run: "business", __cwd: dir, __codexPreparedBridgeRun: { captureBaseline: true },
     __patch: "fixture", __res: {},
     __release: () => { calls.release++; },
     __send: (res, status, body) => { context.response = { status, body }; },
@@ -181,7 +184,7 @@ async function run(mode, expected, opts = {}) {
     ]) await run(mode, expected);
     await run("stata-error", 200, { post: true });
     // 0.2.2 A1 wraps the probe in the rc-transparent shell; the inventory layer owns the bundle under it.
-    const base = nativeDelta.revertBundle(bundle, { finalize: false });
+    const base = revertAfter(bundle, "./apply_cold_cancel_noop_patch");
     assert.equal(patch.patchBundle(base, { finalize: false }), base, "byte idempotence");
     assert.equal(preRun.patchBundle(base, { finalize: false }), base, "previous patch still composes");
     assert.throws(() => patch.patchBundle(base.replace("timeoutMs:30000});\n    if (!result", "timeoutMs:20000});\n    if (!result")), /modified/);

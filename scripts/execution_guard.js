@@ -527,11 +527,51 @@ function defaultFixedLimitMs(policy, platform = process.platform) {
   return RECOVERY_LIMIT_MS;
 }
 
+// v0.2.2 D0：soft Stop 的 restore 期限含数据集字节项（stop_checkpoint_core
+// .byteRestoreTimeoutMs），数据集一大就超过上面的固定上限，guard 会先于外层
+// 期限切断 restore。dist 的 RECOVERY 接线文本被 guard_wiring_rc713 逐字钉住，
+// 不能加 timeoutMs，所以由 dist 在同一 runId 的 RECOVERY guard 开始前登记一次
+// 放宽值。guardFixed 只在 RECOVERY、未传 timeoutMs、runId 相同时取用，取
+// max(默认, 登记值)，用后即删。登记表有上限，setTimeout 超过 2^31-1 ms 会变成
+// 1 ms，所以登记值也截在那里。
+const RECOVERY_EXTENSION_MAX_ENTRIES = 64;
+const TIMER_MAX_MS = 2147483647;
+const recoveryExtensions = new Map();
+
+function extendRecoveryLimit(runId, ms) {
+  if (runId == null) return false;
+  const value = Math.ceil(Number(ms));
+  if (!Number.isFinite(value) || value <= 0) return false;
+  const key = String(runId);
+  recoveryExtensions.delete(key);
+  recoveryExtensions.set(key, Math.min(value, TIMER_MAX_MS));
+  while (recoveryExtensions.size > RECOVERY_EXTENSION_MAX_ENTRIES) {
+    recoveryExtensions.delete(recoveryExtensions.keys().next().value);
+  }
+  return true;
+}
+
+function takeRecoveryExtension(runId) {
+  if (runId == null) return null;
+  const key = String(runId);
+  if (!recoveryExtensions.has(key)) return null;
+  const value = recoveryExtensions.get(key);
+  recoveryExtensions.delete(key);
+  return value;
+}
+
+function fixedLimitMs(policy, state, opts) {
+  if (Number.isFinite(opts.timeoutMs)) return opts.timeoutMs;
+  const base = defaultFixedLimitMs(policy);
+  if (policy !== POLICY.RECOVERY) return base;
+  const extended = takeRecoveryExtension(state.runId);
+  return extended != null && extended > base ? extended : base;
+}
+
 async function guardFixed(policy, work, opts) {
   opts = opts || {};
   const state = opts.state || createState(policy, opts.meta);
-  const limitMs = Number.isFinite(opts.timeoutMs) ? opts.timeoutMs
-    : defaultFixedLimitMs(policy);
+  const limitMs = fixedLimitMs(policy, state, opts);
   const started = Date.now();
   const TO = Symbol("fixed-to");
   let tmr = null;
@@ -879,4 +919,5 @@ module.exports = {
   resolveTransportPromise, recordTransportProbe,
   guardFixed, guardProgress, mapOutcome, markPayloadDispatched, publicSummary,
   defaultFixedLimitMs, RECOVERY_LIMIT_MS, RECOVERY_LIMIT_MS_WIN32,
+  extendRecoveryLimit, RECOVERY_EXTENSION_MAX_ENTRIES,
 };

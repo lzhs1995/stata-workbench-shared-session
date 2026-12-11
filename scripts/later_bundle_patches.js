@@ -43,6 +43,10 @@ const LATER = [
   "./apply_private_environment_patch",
   "./apply_cold_cancel_noop_patch",
   "./apply_native_graph_delta_patch",
+  "./apply_disk_admission_patch",
+  "./apply_visible_log_projection_patch",
+  "./apply_terminal_run_cards_patch",
+  "./apply_optional_graph_capture_patch",
 ];
 
 function revertLaterPatches(source) {

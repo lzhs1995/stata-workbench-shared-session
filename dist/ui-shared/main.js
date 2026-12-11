@@ -53,6 +53,88 @@ if (Sentry && Sentry.init) {
 window.__stataWorkbenchSharedUiLoaded = true;
 
 window.stataUI = {
+    // Active runs stay expanded, including Stata errors emitted before completion.
+    initRunCard: function (group, origin, kind) {
+        if (group.querySelector('.run-fold')) return;
+        const names = { human: 'Human', agent: 'Agent', internal: 'Workbench' };
+        const role = Object.hasOwn(names, kind) ? kind : 'unknown';
+        group.dataset.originKind = role;
+        let header = group.querySelector('.run-origin');
+        if (!header) {
+            header = document.createElement('div');
+            header.className = 'run-origin';
+            group.prepend(header);
+        }
+        const label = document.createElement('span');
+        label.textContent = (names[role] || 'Run') + (origin ? ' · ' + origin : '');
+        const fold = document.createElement('button');
+        fold.type = 'button';
+        fold.className = 'btn btn-ghost btn-xs run-fold';
+        fold.textContent = 'Collapse';
+        fold.hidden = true;
+        fold.setAttribute('aria-expanded', 'true');
+        header.replaceChildren(label, fold);
+    },
+
+    restoreRunCard: function (group) {
+        if (group.querySelector('.run-fold')) return;
+        const oldLabel = group.querySelector('.run-origin')?.textContent;
+        this.initRunCard(group, oldLabel, null);
+        const summary = group.querySelector('.output-header');
+        const status = group.querySelector('[id^="run-status-title-"]') || summary?.firstElementChild?.lastElementChild;
+        const rcText = summary?.querySelector('[id^="run-rc-"]')?.textContent || summary?.textContent || '';
+        const rc = /\bRC (-?\d+)\b/.exec(rcText);
+        const stderr = group.querySelector('.output-content.error')?.textContent || '';
+        const isError = !!(stderr || group.querySelector('.smcl-err') || (rc && Number(rc[1]) !== 0) ||
+            /failed|error|cancelled|stopped/i.test(status?.textContent || ''));
+        const result = { success: status?.textContent === 'Stata Output', rc: rc ? Number(rc[1]) : null, stderr };
+        this.recordCardOutcome(group, result, isError);
+    },
+
+    setRunFold: function (group, folded) {
+        const button = group.querySelector('.run-fold');
+        if (!button) return;
+        group.classList.toggle('run-folded', folded);
+        button.setAttribute('aria-expanded', String(!folded));
+        button.textContent = folded ? 'Expand' : 'Collapse';
+    },
+
+    recordCardOutcome: function (group, result, isError) {
+        const fold = group.querySelector('.run-fold');
+        if (!fold) return;
+        if (isError) {
+            group.dataset.runProblem = 'true';
+            // Only a return code from the final Stata error line can travel to the clipboard.
+            const last = String(result.stderr || result.message || '').slice(-256).trimEnd().split(/\r?\n/).pop();
+            const match = /^(?:\{(?:err|txt)\})?\s*r\(([1-9]\d{0,4})\);\s*(?:\{\/(?:err|txt)\})?$/i.exec(last);
+            const rc = Number.isInteger(result.rc) && result.rc > 0 ? result.rc : Number(match?.[1]);
+            if (rc > 0 && rc <= 65535) {
+                group.dataset.errorRc = String(rc);
+                let notice = group.querySelector('.run-error-code');
+                if (!notice) {
+                    notice = document.createElement('span');
+                    notice.className = 'run-error-code';
+                    fold.before(notice);
+                }
+                notice.textContent = 'Stata error r(' + rc + ')';
+            }
+            if (!group.querySelector('.run-copy-setup')) {
+                const copy = document.createElement('button');
+                copy.type = 'button';
+                copy.className = 'btn btn-ghost btn-xs run-copy-setup';
+                copy.textContent = 'Copy AI Setup Prompt';
+                fold.after(copy);
+            }
+        }
+        if (group.dataset.runProblem === 'true') {
+            this.setRunFold(group, false);
+            fold.hidden = true;
+        } else if (result.success === true) {
+            if (fold.hidden && group.dataset.originKind === 'internal') this.setRunFold(group, true);
+            fold.hidden = false;
+        }
+    },
+
     escapeHtml: function (text) {
         return (text || '')
             .replace(/&/g, '&amp;')

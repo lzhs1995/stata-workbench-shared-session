@@ -21,7 +21,7 @@ const { LATER } = require("./later_bundle_patches");
 const productionBundle = fs.readFileSync(path.join(__dirname, "..", "dist", "extension.js"), "utf8");
 // This test owns the previous layer; strip the P3 presence patch before
 // checking rc.7.74's exact replay and legacy behavior.
-const bundle = presencePatch.revertBundle(productionBundle);
+const bundle = require("./test_daily_bundle_helpers").historicalLayer(productionBundle, "./apply_softstop_incomplete_checkpoint_patch");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wb-softstop-incomplete-"));
 
 // 1. 幂等、精确可逆，锚点 fail closed。

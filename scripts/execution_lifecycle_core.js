@@ -281,7 +281,7 @@ function inspectLogText(text, runId) {
     && returnRecords[0].rc !== null
     && completionLines.length === 1
     && returnRecords[0].index < completionLines[0];
-  const finalizerEvidenceInvalid = returnRecords.length > 0 && !finalizerReturnCodeVerified;
+  const finalizerEvidenceInvalid = completionLines.length > 1 || (returnRecords.length > 0 && !finalizerReturnCodeVerified);
   if (finalizerReturnCodeVerified) rc = returnRecords[0].rc;
   if (finalizerEvidenceInvalid) completionMarkerVerified = false;
   return { completionMarkerVerified, endOfDoFile, rc, noVariablesDefined,

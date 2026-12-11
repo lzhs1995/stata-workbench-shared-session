@@ -41,13 +41,14 @@ const fileText = `do "${leaf}"\n`;
 fs.writeFileSync(file, fileText);
 fs.writeFileSync(leaf, leafText);
 const marker = "___CODEX_RUN_DONE_fixture___";
-const suffix = `\ndisplay as text "${marker}"\n`;
+const projection = require("./visible_log_projection");
+const suffix = bundle.includes("Workbench 0.2.2 A3:") ? "\n" + projection.completionCommand("fixture", "visible-bridge") + "\n" : `\ndisplay as text "${marker}"\n`;
 let cases = 0;
 
 function execute(code, options = {}) {
   const calls = { fileRunner: [], nativeDo: [], instrument: [], errors: [] };
   const context = {
-    __code: code, __run: "fixture", __cwd: root, JA: fs, rg: path,
+    require, __code: code, __run: "fixture", __cwd: root, JA: fs, rg: path,
     process: { cwd: () => root }, __codexPreparedGraphRuns: new Map(),
     __codexGraphMark: () => {}, __codexGraphLog: error => calls.errors.push(error),
     __codexTrimTrailingRunFileNonExecutable: text => text,
@@ -111,7 +112,8 @@ try {
       const result = execute(input);
       assert.deepEqual(result.calls.fileRunner, [], input);
       assert.deepEqual(result.calls.nativeDo, [], input);
-      assert.equal(result.code, input.trimEnd() + suffix, input);
+      const generated = bundle.includes("Workbench 0.2.2 A3:") ? "\n#delimit cr" + suffix : suffix;
+      assert.equal(result.code, input.trimEnd() + generated, input);
       cases++;
     }
     for (const input of [`do "${file}"`, ` \tDO "${file}"\r\n`, `\n do "${file}"\n\n`]) {
@@ -124,7 +126,7 @@ try {
     const noHuman = execute(`do "${file}"`, { noHuman: true });
     assert.deepEqual(noHuman.calls.fileRunner, []);
     assert.deepEqual(noHuman.calls.nativeDo, []);
-    assert.equal(noHuman.code, `do "${file}"` + suffix);
+    assert.equal(noHuman.code, `do "${file}"` + (bundle.includes("Workbench 0.2.2 A3:") ? "\n#delimit cr" : "") + suffix);
     cases++;
 
     // The output of real bridge preparation is then passed through the real

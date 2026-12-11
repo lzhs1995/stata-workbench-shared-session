@@ -55,6 +55,10 @@ for (let g = 0; g <= 200; g += 1) DOMAIN.push({ estimateCount: 0, graphCount: g 
 for (let e = 0; e <= 100; e += 7) {
   for (let g = 0; g <= 100; g += 11) DOMAIN.push({ estimateCount: e, graphCount: g });
 }
+// v0.2.2 D0：数据集字节项不受天花板截断，大数据集也不得让阶梯倒挂。
+for (const bytes of [1, 160000, 400006955, 5e9, 5e10, 2e12]) {
+  for (const [e, g] of [[0, 0], [60, 60], [160, 80]]) DOMAIN.push({ estimateCount: e, graphCount: g, bytes });
+}
 // 病态输入也不得让阶梯倒挂或抛错（NaN/负数/缺字段/null）。
 const PATHOLOGICAL = [
   null, undefined, {}, { estimateCount: -5, graphCount: -5 },

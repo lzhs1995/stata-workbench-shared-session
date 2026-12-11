@@ -82,10 +82,15 @@ def cold_backend(instance):
 
 
 WARMUP_REFUSALS = ("PRE_RUN_BACKEND_WARMUP_TIMEOUT", "PRE_RUN_BACKEND_WARMUP_FAILED", "PRE_RUN_BACKEND_WARMUP_CANCELLED")
+# v0.2.2 D0：检查点写后可用空间 <= 20 GB 时 Agent 运行在派发前被拒（HTTP 507）。
+# 不可自动重试：要用户原话经 run --user-action 授权单次无检查点运行。
+DISK_REFUSALS = ("low-disk-no-checkpoint",)
+REFUSAL_STAGES = {**{reason: "backend-warmup" for reason in WARMUP_REFUSALS},
+                  **{reason: "disk-admission" for reason in DISK_REFUSALS}}
 
 
 def prerun_refusal(http, body):
-    """扩展在派发前明确拒绝（warm-up 超时/失败/Stop）：payloadDispatched 为 false，返回原因和能否重试。
+    """扩展在派发前明确拒绝（warm-up 超时/失败/Stop、低磁盘无检查点）：payloadDispatched 为 false，返回原因和能否重试。
     不是这种明确拒绝就返回 None（照旧按「执行未确认」处理，不重试）。"""
     if not isinstance(body, dict) or type(http) is not int or http == 200:
         return None
@@ -95,9 +100,9 @@ def prerun_refusal(http, body):
             envelope = json.loads(body["_httperror"])
         except (ValueError, RecursionError):
             return None
-    if not isinstance(envelope, dict) or envelope.get("reasonCode") not in WARMUP_REFUSALS:
+    if not isinstance(envelope, dict) or not isinstance(envelope.get("reasonCode"), str) or envelope["reasonCode"] not in REFUSAL_STAGES:
         return None
-    if envelope.get("payloadDispatched") is not False or envelope.get("preRunStage") != "backend-warmup":
+    if envelope.get("payloadDispatched") is not False or envelope.get("preRunStage") != REFUSAL_STAGES[envelope["reasonCode"]]:
         return None
     return {"reasonCode": envelope["reasonCode"], "payloadDispatched": False,
             "retryable": envelope.get("retryable") is True, "retryAfterMs": envelope.get("retryAfterMs"),
@@ -229,6 +234,13 @@ def completion_checks(request, http, body, before, after):
 
 
 STATA_RC_LINE = re.compile(r"^(?:\{[a-z]+\})*(?:r\((\d+)\);|\{search r\((\d+)\)(?:,[^}]*)?\})$")
+
+
+
+def exact_result_count(raw, marker):
+    """Count complete plain/SMCL result records, excluding the command echo."""
+    pattern = rb"^[ \t]*(?:\{(?:res|txt)\}[ \t]*)*" + re.escape(marker.encode()) + rb"[ \t]*\r?$"
+    return sum(1 for _ in re.finditer(pattern, raw, re.MULTILINE))
 
 
 def stata_error_checks(http, body, before, after, marker):
@@ -366,8 +378,8 @@ def execute_once(d, request, receipt, timeout=3600, observe=entry.observe, sleep
                 raise RuntimeError("completed run log missing")
             log = path.read_bytes()
             rid = body["runId"]
-            if not log or ("___CODEX_RUN_DONE_" + rid + "___").encode() not in log:
-                raise RuntimeError("exact run completion marker absent from raw log")
+            if exact_result_count(log, "___CODEX_RUN_DONE_" + rid + "___") != 1:
+                raise RuntimeError("raw log requires exactly one executed run completion marker")
             if marker.encode() not in log:
                 raise RuntimeError("client request marker absent from raw log")
             write_once(receipt / "run.log", log)

@@ -4,6 +4,7 @@ Reject literal token assignments, bearer/custom-header values and the historical
 port-to-hex-token notation. Report locations only, never the matched values.
 Environment references and angle-bracket placeholders are the documented form.
 """
+import json
 import re
 import subprocess
 import unittest
@@ -102,6 +103,27 @@ class PublicDocumentationCredentialTests(unittest.TestCase):
         findings = list(credential_locations("sample.md", text))
         self.assertEqual(findings, [("sample.md", 1), ("sample.md", 2)])
         self.assertNotIn(value, repr(findings))
+
+    def test_terminal_clipboard_only_contains_static_guidance_and_a_numeric_rc(self):
+        # Use the actual installed-host formatter. A diagnostic with free-form
+        # fields or a credential-shaped string cannot add any clipboard text.
+        secret = "private-fixture-" + "Ab01" * 8
+        values = [None, 111, -1, 65536, "Authorization: Bearer " + secret,
+                  {"rc": 111, "token": secret, "stderr": secret, "logPath": secret}]
+        code = ("const fs=require('fs'),p=require('./scripts/terminal_setup_prompt').setupPrompt;"
+                "const values=JSON.parse(fs.readFileSync(0,'utf8'));"
+                "process.stdout.write(JSON.stringify(values.map(p)));")
+        prompts = json.loads(subprocess.run(
+            ["node", "-e", code], cwd=ROOT, input=json.dumps(values), text=True,
+            capture_output=True, check=True).stdout)
+        base = prompts[0]
+        self.assertIn('workbench_agent.py" sessions', base)
+        self.assertIn('status --session SESSION_ID', base)
+        self.assertEqual(prompts, [base, base + "\nStata error: r(111);", base, base, base, base])
+        for prompt in prompts:
+            self.assertNotRegex(prompt, r"(?i)bearer|token")
+            self.assertNotIn(secret, prompt)
+            self.assertEqual(list(credential_locations("clipboard", prompt)), [])
 
     def test_current_public_markdown_has_no_literal_bridge_credentials(self):
         findings = [location for rel, text in tracked_documentation()

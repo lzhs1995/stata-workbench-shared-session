@@ -1,0 +1,28 @@
+*! Workbench private unnamed graph capture, based on the T5 calibrated probe
+program define __wb_gsnap, properties(@OWNER@)
+    local __wb_tr = c(trace)
+    if "`__wb_tr'" == "on" set trace off
+    version 17
+    local __wb_rc0 = _rc
+    nobreak {
+        tempname __wb_h __wb_fh
+        _return hold `__wb_h'
+        capture break {
+            args runid
+            if !regexm("`runid'", "^[A-Za-z0-9_-]+$") error 198
+            local root "@ROOT@/`runid'"
+            quietly graph describe Graph
+            local previous : dir "`root'" files "*.ok"
+            local n : word count `previous'
+            local seq = `n' + 1
+            quietly graph export "`root'/`seq'.svg", as(svg) replace name(Graph)
+            file open `__wb_fh' using "`root'/`seq'.ok", write text
+            file write `__wb_fh' "`seq'" _n
+            file close `__wb_fh'
+        }
+        capture file close `__wb_fh'
+        capture _return restore `__wb_h'
+    }
+    capture error `__wb_rc0'
+    if "`__wb_tr'" == "on" set trace on
+end
