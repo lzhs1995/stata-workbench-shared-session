@@ -249,3 +249,29 @@ test('restore the cleanup macro after all estimates use calls', t => {
   const recovered=code.lastIndexOf(b64('preserved'));
   assert.ok(recovered>code.lastIndexOf('estimates use') && recovered<code.indexOf('___CODEX_CHECKPOINT_RESTORED___'));
 });
+
+test('snapshot.ready kind/obs mutation after finalization blocks L1 and L2 dispatch across all who modes', t => {
+  for (const who of ['none', 'cmd', 'user', 'unset']) {
+    const {snap,p,finish}=fixture(t, who);
+    finish();
+    assert.ok(core.restoreCode(snap).includes('use "' + snap.path + '", clear'), who + ' pre-tamper L1');
+    fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tobs\t74\n`);
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, who + ' tampered obs L1');
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, who + ' tampered obs L2');
+    assert.equal(core.restorePlan(core.restoreCode(snap), true).dispatch, false, who + ' plan L1');
+    assert.equal(core.restorePlan(core.restoreCode(snap, null, { datasetOnly: true }), true).dispatch, false, who + ' plan L2');
+    fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tempty\n`);
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, who + ' tampered empty L1');
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, who + ' tampered empty L2');
+  }
+  // Legitimate obs and empty snapshots finalized directly still pass L1 and L2.
+  for (const [kind, line, expectCmd] of [['obs', 'obs\t74', 'set obs 74'], ['empty', 'empty', 'clear']]) {
+    const {snap,p,finish}=fixture(t, 'none');
+    fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\t${line}\n`);
+    finish();
+    const l1 = core.restoreCode(snap);
+    const l2 = core.restoreCode(snap, null, { datasetOnly: true });
+    assert.ok(l1.includes(expectCmd) && l1 !== core.REFUSED_RESTORE_CODE, kind + ' valid L1');
+    assert.ok(l2.includes(expectCmd) && l2 !== core.REFUSED_RESTORE_CODE, kind + ' valid L2');
+  }
+});

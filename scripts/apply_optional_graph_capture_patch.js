@@ -15,7 +15,7 @@ const after = (anchor, addition) => pairs.push([anchor, anchor + addition]);
 // Reuse each dispatcher's prepared-run record. Availability is decided only
 // after the guarded pre-run baseline has executed inside the selected engine.
 const selection = '    if (completionMarker) {';
-before(selection, '    const optionalGraph = !graphScan.doFilePath && preparedCode === text ? '
+before(selection, '    const optionalGraph = !graphScan.doFilePath && preparedCode.replace(/\\r\\n/g, "\\n") === text.replace(/\\r\\n/g, "\\n") ? '
   + plan("text", "preparedCode", "sourceName", "false") + ' : null; ' + MARKER + '\n');
 after('      source: sourceName,\n      cwd: cwd || null,\n      mode,', '\n      optionalGraph,');
 // A known zero draw count makes the delta detector skip a same-second redraw.

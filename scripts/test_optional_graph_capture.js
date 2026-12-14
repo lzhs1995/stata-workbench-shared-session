@@ -77,3 +77,19 @@ test('real guarded inventory, per-route dispatch and patch inversion', async t =
   assert.ok(sent.every(shell.isTransparent));
   assert.ok(sent[1].indexOf('_return hold')<sent[1].indexOf(opt.setup(plan)) && sent[1].indexOf('_return restore')>sent[1].indexOf(opt.setup(plan)));
 });
+
+test('B2: CRLF selection preserves optional graph capture when keepReplacedUnnamed is enabled', t => {
+  const s = fixture(t);
+  const crlf = 'quietly scatter y x\r\nquietly line y x\r\n';
+  const lf = 'quietly scatter y x\nquietly line y x\n';
+  assert.deepEqual(opt.slots(crlf), [0]);
+  const plan = opt.planFor(config(true), crlf, lf, 'run-crlf', 'manual-selection', s, false);
+  assert.ok(plan && plan.count === 1);
+  assert.ok(!plan.runner.includes('\r'), 'generated runner normalizes CRLF cleanly');
+  fs.writeFileSync(path.join(plan.dir, 'ready'), plan.owner + '\n');
+  opt.confirm(plan);
+  assert.equal(plan.ready, true);
+  const materialized = opt.materialize(plan, lf + '#delimit cr\n* done\n');
+  assert.ok(materialized.includes('__wb_gsnap'));
+  assert.ok(bundle.includes('preparedCode.replace(/\\r\\n/g, "\\n") === text.replace(/\\r\\n/g, "\\n")'));
+});

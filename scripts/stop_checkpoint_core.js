@@ -88,6 +88,11 @@ function checkpointNonce(snapshot) {
   return typeof value === "string" && /^[0-9a-f]{32}$/.test(value) ? value : null;
 }
 
+function readyBinding(ready) {
+  if (!ready || !ready.nonce || !ready.kind) return null;
+  return `${ready.nonce}\t${ready.kind}\t${ready.kind === "obs" ? String(ready.obs) : ""}`;
+}
+
 function snapshotReadyRecord(snapshot) {
   const nonce = checkpointNonce(snapshot);
   if (!nonce) return null;
@@ -561,6 +566,7 @@ function initializeCheckpoint(snapshot, options = {}) {
       : ((!options.cleanStart && checkpointNonce(snapshot)) ||
         crypto.randomBytes(16).toString("hex")),
     activeBinding: null, activePresent: false, activeBytes: 0,
+    readyBinding: null,
     stateComplete: false,
     stateError: null,
     sourceMode: snapshot.sourceMode || options.sourceMode || null,
@@ -571,6 +577,7 @@ function initializeCheckpoint(snapshot, options = {}) {
 
 function finalizeCheckpoint(snapshot, result) {
   const paths = checkpointPaths(snapshot);
+  const ready = snapshotReadyRecord(snapshot);
   const active = activeRecord(snapshot);
   const estimates = readNames(paths.estimatesPath);
   const graphs = readNames(paths.graphsPath);
@@ -579,14 +586,24 @@ function finalizeCheckpoint(snapshot, result) {
     : [];
   const defaultGraphObjectPreexisting = readBinaryFlag(paths.defaultGraphObjectPath);
   const ok = result?.success !== false && !result?.error && Number(result?.rc || 0) === 0;
+  const complete = ok && !!ready && !!active && fs.existsSync(paths.globalsPath) &&
+    fs.existsSync(paths.estimatesPath) && fs.existsSync(paths.graphsPath) &&
+    defaultGraphObjectPreexisting !== null;
   Object.assign(snapshot, {
+    readyBinding: readyBinding(ready),
     activeBinding: active?.binding || null,
     activePresent: Boolean(active?.cmd),
     activeBytes: active?.bytes || 0,
-    stateComplete: ok && !!active && fs.existsSync(paths.globalsPath) &&
-      fs.existsSync(paths.estimatesPath) && fs.existsSync(paths.graphsPath) &&
-      defaultGraphObjectPreexisting !== null,
-    stateError: ok ? (active ? null : "atomic checkpoint state incomplete (missing or invalid active estimate record)") : (result?.error?.message || result?.error || result?.stderr || "checkpoint command failed"),
+    stateComplete: complete,
+    stateError: complete
+      ? null
+      : (ok
+        ? (!ready
+          ? "atomic checkpoint state incomplete (missing or invalid snapshot ready record)"
+          : (!active
+            ? "atomic checkpoint state incomplete (missing or invalid active estimate record)"
+            : "atomic checkpoint state incomplete"))
+        : (result?.error?.message || result?.error || result?.stderr || "checkpoint command failed")),
     defaultGraphObjectPreexisting: defaultGraphObjectPreexisting === null
       ? null
       : defaultGraphObjectPreexisting === 1,
@@ -893,53 +910,58 @@ async function completeAtomic(atomic, options = {}) {
   const fallback = typeof options.legacyRunSelection === "function"
     ? options.legacyRunSelection
     : (options.allowFallback === false ? null : atomic.runSelection);
-  if (typeof fallback === "function") {
-    const snap = completed.snapshot;
-    if (atomic.diskAdmission) {
-      // The original transport has released its budget. Other windows may
-      // have started in the meantime. Re-admit before the fallback write.
-      const peak = snap.disk && snap.disk.peakBytes;
-      const peakKnown = Number.isSafeInteger(peak) && peak >= 0;
-      let admission;
-      try {
-        admission = disk.admit({ ...atomic.diskAdmission, sourceMode: snap.sourceMode, runId: snap.runId });
-      } catch (error) {
-        if (error && error.code === disk.REFUSED_NOT_DISPATCHED) {
-          cleanup(snap);
-          snap.diskReservation = null;
-          snap.bytes = null;
-          snap.checkpoint = disk.SKIPPED_LOW_DISK;
-          // Admission failed on the first sample. The earlier successful
-          // checkpoint budget cannot describe this refusal.
-          const refusal = error.__codexPreRunTimeout;
-          snap.disk = {
-            ...disk.decide({ samples: [refusal.availableBytes], reservedBytes: refusal.reservedBytes,
-              peak: peakKnown ? peak : null, route: atomic.diskAdmission.route }),
-            peakMeasured: peakKnown,
-          };
-        }
-        throw error;
-      }
-      const budget = diskBudget(snap, admission);
-      // Reuse both samples and the larger peer reservation measured while
-      // holding our claim. A third reading after release can hide a low point.
-      const decision = disk.decide({ ...budget.pending, peak: peakKnown ? peak : null });
-      snap.diskPending = null;
-      if (budget.skip || decision.checkpoint !== "write") {
-        disk.release(snap.diskReservation);
-        snap.diskReservation = null;
+  const snap = completed.snapshot;
+  if (atomic.diskAdmission) {
+    // The original transport has settled and released its budget. Re-admit
+    // regardless of whether fallback enrichment is allowed, so low disk always
+    // maps to 507/skip-low-disk and cleans up any incomplete snapshot files.
+    const peak = snap.disk && snap.disk.peakBytes;
+    const peakKnown = Number.isSafeInteger(peak) && peak >= 0;
+    let admission;
+    try {
+      admission = disk.admit({ ...atomic.diskAdmission, sourceMode: snap.sourceMode, runId: snap.runId });
+    } catch (error) {
+      if (error && error.code === disk.REFUSED_NOT_DISPATCHED) {
         cleanup(snap);
+        snap.diskReservation = null;
         snap.bytes = null;
-        if (decision.checkpoint === "write") throw new Error("checkpoint fallback missing disk reservation");
-        snap.disk = { ...decision, peakMeasured: peakKnown };
         snap.checkpoint = disk.SKIPPED_LOW_DISK;
-        if (!decision.dispatch) {
-          throw disk.refusalError(decision, { runId: snap.runId, sourceMode: snap.sourceMode });
-        }
-        return snap;
+        // Admission failed on the first sample. The earlier successful
+        // checkpoint budget cannot describe this refusal.
+        const refusal = error.__codexPreRunTimeout;
+        snap.disk = {
+          ...disk.decide({ samples: [refusal.availableBytes], reservedBytes: refusal.reservedBytes,
+            peak: peakKnown ? peak : null, route: atomic.diskAdmission.route }),
+          peakMeasured: peakKnown,
+        };
       }
-      snap.disk = { ...decision, peakMeasured: true };
+      throw error;
     }
+    const budget = diskBudget(snap, admission);
+    // Reuse both samples and the larger peer reservation measured while
+    // holding our claim. A third reading after release can hide a low point.
+    const decision = disk.decide({ ...budget.pending, peak: peakKnown ? peak : null });
+    snap.diskPending = null;
+    if (budget.skip || decision.checkpoint !== "write") {
+      disk.release(snap.diskReservation);
+      snap.diskReservation = null;
+      cleanup(snap);
+      snap.bytes = null;
+      if (decision.checkpoint === "write") throw new Error("checkpoint fallback missing disk reservation");
+      snap.disk = { ...decision, peakMeasured: peakKnown };
+      snap.checkpoint = disk.SKIPPED_LOW_DISK;
+      if (!decision.dispatch) {
+        throw disk.refusalError(decision, { runId: snap.runId, sourceMode: snap.sourceMode });
+      }
+      return snap;
+    }
+    snap.disk = { ...decision, peakMeasured: true };
+    if (typeof fallback !== "function") {
+      disk.release(snap.diskReservation);
+      snap.diskReservation = null;
+    }
+  }
+  if (typeof fallback === "function") {
     atomic.fallbackDispatchCount += 1;
     completed.snapshot.fallbackDispatchCount = atomic.fallbackDispatchCount;
     try {
@@ -956,6 +978,7 @@ async function completeAtomic(atomic, options = {}) {
     }
   }
   if (!completed.snapshot.stateComplete) {
+    completed.snapshot.checkpoint = "failed";
     throw new Error(completed.snapshot.stateError || "atomic checkpoint state incomplete");
   }
   return completed.snapshot;
@@ -986,10 +1009,13 @@ async function enrich(options = {}) {
 
 function restoreCode(snapshot, stataString, options = {}) {
   if (!snapshot?.path) return "";
+  if (snapshot.checkpoint === "failed" || (snapshot.stateComplete === false && Boolean(snapshot.stateError))) return REFUSED_RESTORE_CODE;
   const paths = checkpointPaths(snapshot);
   const q = (value) => safeStataPath(value, stataString);
   const ready = snapshotReadyRecord(snapshot);
   if (!ready) return "";
+  if (snapshot.readyBinding && readyBinding(ready) !== snapshot.readyBinding) return REFUSED_RESTORE_CODE;
+  if (snapshot.stateComplete === true && !snapshot.readyBinding) return REFUSED_RESTORE_CODE;
   const active = activeRecord(snapshot);
   if (!active) return REFUSED_RESTORE_CODE;
   const defaultGraphObjectPreexisting = readBinaryFlag(paths.defaultGraphObjectPath);

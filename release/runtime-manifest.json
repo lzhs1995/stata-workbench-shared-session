@@ -11,8 +11,8 @@
       "bytes": 578
     },
     "scripts/stop_checkpoint_core.js": {
-      "sha256": "1c927df152cb4de5268a5e969d5e85ececa6e7bc11d4f693700df81bac0d3e6c",
-      "bytes": 69473
+      "sha256": "47cc326c816ca20af096097c433237ed73cd1c1cb7f0f307f5689304f88cb0e7",
+      "bytes": 70528
     },
     "scripts/static_windows_gate.js": {
       "sha256": "42f9960b8d417bd4cb2d82d9007f729ee80aabe247dfc628697f5dfa4f0ee5c8",
@@ -23,8 +23,8 @@
       "bytes": 12310
     },
     "scripts/prerun_stage_guard.js": {
-      "sha256": "42ee27b174c11b25f968ff7945531c2f602f40fff04746f8c60cca5f284b8857",
-      "bytes": 17721
+      "sha256": "f731b221c2f1c8a6aa52df6a19a54ceddd540bb0a2a048313f94c95abf218b08",
+      "bytes": 18248
     },
     "scripts/patch_manager.js": {
       "sha256": "094afa813351043104c7a6970391e22fdcad3caadac037507fa051f7d48ef66d",
@@ -139,8 +139,8 @@
       "bytes": 11107
     },
     "dist/extension.js": {
-      "sha256": "aa7d2ec61abca2149b1042af62171a47a763200dbe2b7633777419193fa9f293",
-      "bytes": 5712183
+      "sha256": "67745a4e647c2db7ecea8b09884eb5d1162582c658d5beced4235092bb5c02a4",
+      "bytes": 5712229
     },
     "scripts/mac/png_compat_transform.js": {
       "sha256": "cdea12886a1d5bb5b4c2b3e38829de1c7e68ed70e7777e8d6e2eb02bb0ce3514",
@@ -547,8 +547,8 @@
       "bytes": 2349
     },
     "scripts/graph_delta_core.js": {
-      "sha256": "8a2312263362b851c0880fe7fd857f8f96b84dbf5ac9cabbf30d34f5e3eea538",
-      "bytes": 8998
+      "sha256": "fd73df3b1fc8808fbee9a9fddf4a905dd35b6dc7f795520def5e45e7f15ff334",
+      "bytes": 9087
     },
     "scripts/disk_admission_core.js": {
       "sha256": "2b0774f197942f18addaf678a0fdf995514186321d4855c201cb4a0eec1d1102",
@@ -579,12 +579,12 @@
       "bytes": 1026
     },
     "scripts/optional_graph_capture.js": {
-      "sha256": "ff1261034754bbe51bf583fdb42cb2bfaa0eceeed998ea97ec70d8a5b0dc647a",
-      "bytes": 5441
+      "sha256": "b51b9fbc6f599d14a0f02ba89515d0e7a55945a396990eb5985f22e62c0548fd",
+      "bytes": 5464
     },
     "scripts/apply_optional_graph_capture_patch.js": {
-      "sha256": "283716b85fc118d28d58fc96bd7929c26c75cf54052bb83728473065ce2379eb",
-      "bytes": 5611
+      "sha256": "2dc744307e3c29763f90e810fc013a1d14cbbeb8439b569c727e65ff1411a26b",
+      "bytes": 5663
     }
   },
   "acceptanceStatus": "PENDING_DAILY_022_MAC_WINDOWS_REAL_AGENT",

@@ -469,6 +469,65 @@ async function atomicPaths() {
     C.cleanup(snapshot);
     assert.ok(!fs.existsSync(snapshot.diskReservation));
   });
+
+  await t("P.7 B4: allowFallback=false Agent bridge re-admits low disk to 507 + cleanup, and normal rc=459 stays 500 with refused restorePlan", async () => {
+    const G = require("./prerun_stage_guard");
+    const dirA = freshDir("p7-low");
+    const samples = [60 * GB, 60 * GB, 20 * GB];
+    let si = 0;
+    const statfs = () => ({ bavail: samples[Math.min(si++, samples.length - 1)], bsize: 1 });
+    const snapA = { path: path.join(dirA, "a.dta"), runId: "p7a", sourceMode: "visible-bridge" };
+    const da = D.admit({ route: "agent", dir: dirA, reservationDir: path.join(dirA, "res"), statfs, runId: "p7a", sourceMode: "visible-bridge" });
+    const atomicA = C.beginAtomic({
+      snapshot: snapA, cwd: dirA, sourceMode: "visible-bridge", disk: da,
+      runSelection: async () => {
+        const st = C.checkpointPaths(snapA);
+        fs.writeFileSync(snapA.path, Buffer.alloc(4096, 1));
+        fs.writeFileSync(st.snapshotReadyPath, `ready\t${snapA.checkpointNonce}\tdata\n`);
+        fs.writeFileSync(st.peakPath, `peak\t${snapA.checkpointNonce}\t1000\t1\n`);
+        return { success: false, rc: 1, error: "incomplete" };
+      },
+    });
+    const stgA = G.createStageState("enrich", { runId: "p7a", sourceMode: "visible-bridge", snapshotPath: snapA.path });
+    const gA = await G.guardStage("enrich", () => C.completeAtomic(atomicA, { allowFallback: false }), { state: stgA });
+    const respA = G.timeoutResponse("enrich", stgA);
+    assert.equal(gA.ok, false);
+    assert.equal(gA.status, 507);
+    assert.equal(respA.status, 507);
+    assert.equal(respA.reasonCode, "low-disk-no-checkpoint");
+    assert.equal(fs.existsSync(snapA.path), false);
+    assert.equal(fs.existsSync(C.checkpointPaths(snapA).stateDir), false);
+    assert.equal(snapA.checkpoint, D.SKIPPED_LOW_DISK);
+
+    const dirB = freshDir("p7-err");
+    const snapB = { path: path.join(dirB, "b.dta"), runId: "p7b", sourceMode: "visible-bridge" };
+    const db = D.admit({ route: "agent", dir: dirB, reservationDir: path.join(dirB, "res"), statfs: () => ({ bavail: 60 * GB, bsize: 1 }), runId: "p7b", sourceMode: "visible-bridge" });
+    const atomicB = C.beginAtomic({
+      snapshot: snapB, cwd: dirB, sourceMode: "visible-bridge", disk: db,
+      runSelection: async () => {
+        const st = C.checkpointPaths(snapB);
+        fs.writeFileSync(snapB.path, Buffer.alloc(4096, 1));
+        fs.writeFileSync(st.snapshotReadyPath, `ready\t${snapB.checkpointNonce}\tdata\n`);
+        fs.writeFileSync(st.peakPath, `peak\t${snapB.checkpointNonce}\t1000\t1\n`);
+        fs.writeFileSync(st.globalsPath, "");
+        fs.writeFileSync(st.estimatesPath, "");
+        fs.writeFileSync(st.graphsPath, "");
+        fs.writeFileSync(st.currentGraphPath, "\n");
+        fs.writeFileSync(st.defaultGraphObjectPath, "1\n");
+        fs.writeFileSync(st.activePath, `active-v1\t${snapB.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
+        return { success: false, rc: 459, error: "rc 459" };
+      },
+    });
+    const stgB = G.createStageState("enrich", { runId: "p7b", sourceMode: "visible-bridge", snapshotPath: snapB.path });
+    const gB = await G.guardStage("enrich", () => C.completeAtomic(atomicB, { allowFallback: false }), { state: stgB });
+    const respB = G.timeoutResponse("enrich", stgB);
+    assert.equal(gB.ok, false);
+    assert.equal(gB.status, 500);
+    assert.equal(respB.status, 500);
+    assert.equal(snapB.stateComplete, false);
+    assert.equal(C.restorePlan(C.restoreCode(snapB), false).dispatch, false);
+    assert.equal(C.restorePlan(C.restoreCode(snapB, null, { datasetOnly: true }), false).dispatch, false);
+  });
 }
 
 (async () => {

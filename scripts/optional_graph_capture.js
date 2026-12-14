@@ -44,7 +44,7 @@ function prepare(text, runId, source, session, file) {
   try { fs.writeFileSync(ado, body, { flag: "wx", mode: 0o600 }); }
   catch (err) { if (err.code !== "EEXIST" || fs.readFileSync(ado, "utf8") !== body) return null; }
   fs.mkdirSync(dir, { mode: 0o700 }); // Duplicate run IDs cannot reuse old SVGs.
-  const lines = text.split("\n"), selected = new Set(indices);
+  const lines = text.replace(/\r\n/g, "\n").split("\n"), selected = new Set(indices);
   const code = lines.map((line, i) => selected.has(i) ? line + "\n" + command : line).join("\n");
   let runner = code;
   if (file) {

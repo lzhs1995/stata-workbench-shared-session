@@ -196,6 +196,7 @@ async function exercise(source) {
       ["unfinished selection", '#delimit ;\nlocal a 2; display "continued', undefined],
       ["graph after quote", '#delimit ;\ndisplay "a; scatter y x; b"; line y x;\n#delimit cr\n', 1],
       ["nested file", '#delimit ;\nlocal a 2; do "child;plot.do";\n#delimit cr\n', undefined],
+      ["macro-dispatched command", "local cmd scatter\n`cmd' y x\n", undefined],
     ];
     for (const [i, [label, text, count]] of delimiterCases.entries()) {
       const id = "delim-" + i;
@@ -212,6 +213,24 @@ async function exercise(source) {
         assert.equal(delta.changedGraphs(baseInv, postInv, result).length, Number(expected), message);
       }
       assert.equal(fs.readFileSync(file, "utf8"), text, label);
+    }
+    // B3: nested do/run calling a child do-file whose plot command uses a local macro.
+    const macroChild = path.join(root, "draw_macro.do");
+    fs.writeFileSync(macroChild, "local cmd scatter\n`cmd' y x\n");
+    for (const verb of ["do", "run"]) {
+      const call = `${verb} "draw_macro.do"\n`;
+      const callFile = path.join(root, `call_${verb}_macro.do`);
+      fs.writeFileSync(callFile, call);
+      const sel = s2.context.__codexPrepareGraphRunCode(call, `b3-${verb}-sel`, "manual-selection", root);
+      const runFile = s2.context.__codexPrepareHumanFileGraphRun(callFile, `b3-${verb}-file`, root);
+      for (const [source, result] of [["selection", sel], ["file", runFile]]) {
+        assert.equal(result.captureBaseline, true, `B3 ${verb} ${source} captureBaseline`);
+        assert.equal(result.mode, "native-delta-export", `B3 ${verb} ${source} mode`);
+        assert.equal(result.graphCommandCount, undefined, `B3 ${verb} ${source} graphCommandCount`);
+        const ch = delta.changedGraphs(baseInv, postInv, result);
+        assert.equal(ch.length, 1, `B3 ${verb} ${source} changedGraphs`);
+        assert.equal(ch[0].unconfirmed, true, `B3 ${verb} ${source} unconfirmed`);
+      }
     }
     assert.deepEqual([s2.calls.errors, s2.calls.instrument, s2.calls.writes], [[], [], []]);
 

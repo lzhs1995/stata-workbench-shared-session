@@ -18,6 +18,7 @@ const CLOCK = "#clock";
 const GRAPH_COMMAND_RE = /^(?:twoway|scatter|line|connected|area|histogram|kdensity|coefplot|graph\s+(?:twoway|combine|bar|box|dot|matrix|pie|hbar|heatmap))\b/i;
 const NESTED_EXEC_RE = /^(?:do|run|include)\s+["`']?[^"\r\n;]+/i;
 const DYNAMIC_FLOW_RE = /^(?:foreach\b|forv(?:alues)?\b|while\b|program\b|if\b|else\b)/i;
+const MACRO_COMMAND_RE = /^(?:\S*[`$]|graph\s+\S*[`$])/i;
 
 function stripStataPrefixes(statement) {
   let cur = String(statement || "").trim();
@@ -107,7 +108,7 @@ function analyzeGraphCode(code) {
     for (const stmt of statements) {
       const core = stripStataPrefixes(stmt).replace(/\}+\s*$/, "").trim();
       if (!core || core.startsWith("*")) continue;
-      if (NESTED_EXEC_RE.test(core) || DYNAMIC_FLOW_RE.test(core)) {
+      if (NESTED_EXEC_RE.test(core) || DYNAMIC_FLOW_RE.test(core) || MACRO_COMMAND_RE.test(core)) {
         unknown = true;
       } else if (GRAPH_COMMAND_RE.test(core)) {
         count += 1;

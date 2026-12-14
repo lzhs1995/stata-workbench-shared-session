@@ -224,6 +224,10 @@ async function guardStage(stage, work, opts) {
   state.cancelLevels = Array.isArray(egState.cancelLevels) ? egState.cancelLevels : null;
   state.cancelHitLevel = egState.cancelHitLevel || null;
   state.cancelConfirmed = !!egState.cancelConfirmed;
+  const refusalEnvelope = !eg.ok && eg.error && eg.error.code === "REFUSED_NOT_DISPATCHED" &&
+    eg.error.__codexPreRunTimeout && Number.isInteger(eg.error.__codexPreRunTimeout.status)
+    ? eg.error.__codexPreRunTimeout : null;
+  state.refusalEnvelope = refusalEnvelope;
   // A completed pre-run stage has no failure status. The request is still in progress.
   state.httpStatus = eg.ok ? null : httpStatusFor(state);
 
@@ -247,6 +251,9 @@ async function guardStage(stage, work, opts) {
  */
 function httpStatusFor(state) {
   if (!state) return 504;
+  if (state.refusalEnvelope && Number.isInteger(state.refusalEnvelope.status)) {
+    return state.refusalEnvelope.status;
+  }
   const res = state.result;
   if (res === RESULT.SYNC_THREW || res === RESULT.REJECTED) return 500;
   if (state.recoveryRequired) return 503;   // cancel-timeout / drain-failed：桥需 reopen
@@ -304,6 +311,9 @@ function timeoutResponse(stage, state, extra) {
     cancelLevels: Array.isArray(state.cancelLevels) ? state.cancelLevels : null,
     stageStartedAt: state.stageStartedAt || null,
   };
+  if (state.refusalEnvelope && typeof state.refusalEnvelope === "object") {
+    Object.assign(body, state.refusalEnvelope);
+  }
   if (extra && typeof extra === "object") Object.assign(body, extra);
   return body;
 }
