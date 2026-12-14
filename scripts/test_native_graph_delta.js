@@ -155,9 +155,69 @@ async function exercise(source) {
     assert.equal(now.calls.marks.at(-1).unconfirmedGraphCount, 1);
     assert.deepEqual(before.collision, [], "negative control: previous bundle exported nothing");
 
+    // B2 + B3: Stata prefixes (quietly/noisily/capture/frame/version) and nested do-files.
+    const s2 = sandbox(bundle);
+    const run2 = expr => vm.runInContext(expr, s2.context);
+    assert.equal(run2('__codexShouldIncludeGraphs("quietly scatter price mpg")'), true);
+    const quietCode = "quietly scatter price mpg\nnoi line weight length\n";
+    const quietSel = run2(`__codexPrepareGraphRunCode(${JSON.stringify(quietCode)}, "run-q", "manual-selection", ${JSON.stringify(root)})`);
+    assert.equal(quietSel.captureBaseline, true);
+    assert.equal(quietSel.graphCommandCount, 2);
+    const nestedChild = path.join(root, "draw.do");
+    const nestedWrapper = path.join(root, "wrapper.do");
+    fs.writeFileSync(nestedChild, "scatter price mpg\n");
+    fs.writeFileSync(nestedWrapper, 'do "draw.do"\n');
+    const nestedSel = run2('__codexPrepareGraphRunCode(\'do "draw.do"\', "run-nd-sel", "manual-selection", ' + JSON.stringify(root) + ')');
+    const nestedFile = run2('__codexPrepareHumanFileGraphRun(' + JSON.stringify(nestedWrapper) + ', "run-nd-file", ' + JSON.stringify(root) + ')');
+    assert.equal(nestedSel.captureBaseline, true);
+    assert.equal(nestedSel.graphCommandCount, undefined);
+    assert.equal(nestedFile.captureBaseline, true);
+    assert.equal(nestedFile.graphCommandCount, undefined);
+    const baseInv = delta.parseInventory(`1\tGraph\t${SAME_SECOND} \n#clock\t${SAME_SECOND}\n`);
+    const postInv = delta.parseInventory(`1\tGraph\t${SAME_SECOND} \n#clock\t${SAME_SECOND}\n`);
+    assert.equal(delta.changedGraphs(baseInv, postInv, nestedSel).length, 1);
+    assert.equal(delta.changedGraphs(baseInv, postInv, nestedFile).length, 1);
+
+    // Run the same source through both packaged preparation paths. No Stata executes.
+    const delimiterCases = [
+      ["two commands", "#delimit ;\nlocal a 2; quietly scatter y x;\n#delimit cr\n", 1],
+      ["CRLF and prefixes", "#delimit ; // note\r\nlocal a 2; qui\r\nscatter y x; capture noisily line y x;\r\n#delimit cr\r\n", 2],
+      ["reset to CR", "#delimit ;\nlocal n 4;\n#delimit cr\nlocal x 5\nquietly /// comment\nscatter y x\n", 1],
+      ["quoted separators", '#delimit ;\ndisplay "text; scatter y x; //"; local label "/* ; line y x; */";\n#delimit cr\n', 0],
+      ["compound quotes", "#delimit ;\ndisplay \x60\"text \"q\"; scatter y x; \x60\"//\"'\"';\n#delimit cr\n", 0],
+      ["comment syntax in a string", '#delimit ;\nlocal a "x // y; /* text"; quietly scatter y x;\n#delimit cr\n', 1],
+      ["comments", "#delimit ;\n* scatter y x;\nlocal a 2; /* ; line y x;\n scatter q w; */ // ; histogram z;\n#delimit cr\n", 0],
+      ["comment then graph", "#delimit ;\nlocal a 2; /* ; line y x; */ quietly scatter y x; // ; line q w;\n#delimit cr\n", 1],
+      ["CR mode", 'display "#delimit ;"\nlocal a 2; scatter y x;\n', 0],
+      ["abbreviated delimiter", "#d ;\nlocal a 1; qui scatter y x;\n#d cr\n", 1],
+      ["star before graph", "#delimit ;\n* note; quietly scatter y x;\n#delimit cr\n", 1],
+      ["nested block", "#delimit ;\nlocal a 2; /* /* note */; scatter z y; */ display 1;\n#delimit cr\n", 0],
+      ["commented directive", "/* #delimit ; */\nquietly scatter y x\nline q w\n", 2],
+      ["unfinished selection", '#delimit ;\nlocal a 2; display "continued', undefined],
+      ["graph after quote", '#delimit ;\ndisplay "a; scatter y x; b"; line y x;\n#delimit cr\n', 1],
+      ["nested file", '#delimit ;\nlocal a 2; do "child;plot.do";\n#delimit cr\n', undefined],
+    ];
+    for (const [i, [label, text, count]] of delimiterCases.entries()) {
+      const id = "delim-" + i;
+      const file = path.join(root, id + ".do");
+      fs.writeFileSync(file, text);
+      const sel = s2.context.__codexPrepareGraphRunCode(text, id + "-sel", "manual-selection", root);
+      const runFile = s2.context.__codexPrepareHumanFileGraphRun(file, id + "-file", root);
+      for (const [source, result] of [["selection", sel], ["file", runFile]]) {
+        const expected = count !== 0;
+        const message = label + " / " + source;
+        assert.equal(result.captureBaseline, expected, message);
+        assert.equal(result.mode, expected ? "native-delta-export" : "no-graph", message);
+        assert.equal(result.graphCommandCount, count, message);
+        assert.equal(delta.changedGraphs(baseInv, postInv, result).length, Number(expected), message);
+      }
+      assert.equal(fs.readFileSync(file, "utf8"), text, label);
+    }
+    assert.deepEqual([s2.calls.errors, s2.calls.instrument, s2.calls.writes], [[], [], []]);
+
     console.log(JSON.stringify({ verdict: "PASS", bundleSha256: digest(bundle), revertedSha256: digest(reverted),
       realBundleFunctions: NAMES.filter(name => name !== "__codexBuildRunFileGraphExportCode"),
-      runFileCode: "do <file>", liveStata: false }));
+      runFileCode: "do <file>", delimiterCases: delimiterCases.length, liveStata: false }));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -24,7 +24,7 @@ const extend = (rid, ms) => `try{__runId&&${EXTEND}&&globalThis.__codexExecGuard
 // Visible bridge (Agent requests and the recovery smoke).
 const BRIDGE_ADMIT_BEFORE = "let __codexBridgePreRunSnapshot=null;try{";
 const BRIDGE_ADMIT_AFTER = BRIDGE_ADMIT_BEFORE + MARKER +
-  `let __codexBridgeDiskAdmission=${DISK}.admit({route:__recoveryKind==="recovery-smoke"?"internal":"agent",` +
+  `let __codexBridgeDiskAdmission=${DISK}.admit({route:(globalThis.__codexLastAcquireDecision&&globalThis.__codexLastAcquireDecision.ok&&(globalThis.__codexLastAcquireDecision.runId===(__runId||null)||globalThis.__codexLastAcquireDecision.runId===(__run||null))&&globalThis.__codexLastAcquireDecision.kind)==="recovery-smoke"?"internal":"agent",` +
   'dir:globalThis.__codexWindowTempDir,userAction:__p.userAction,runId:__run,sourceMode:"visible-bridge"});';
 const BRIDGE_BEGIN_BEFORE = 'stataString:__codexStataString,cwd:__cwd,sourceMode:"visible-bridge"});return __codexBridgeAtomic.snapshotReady}';
 const BRIDGE_BEGIN_AFTER = 'stataString:__codexStataString,cwd:__cwd,sourceMode:"visible-bridge",disk:__codexBridgeDiskAdmission});return __codexBridgeAtomic.snapshotReady}';

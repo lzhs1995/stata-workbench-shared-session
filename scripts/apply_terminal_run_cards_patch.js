@@ -37,15 +37,41 @@ const taskDone = "        // Clear local progress bars\n";
 const applyFinished = '        const hasError = msg.hasError === true;';
 const problem = 'msg.success !== true || hasError || (msg.rc != null && msg.rc !== 0) || !!msg.stderr';
 const sessionState = '(globalThis.__codexBridgeState?.busy?globalThis.__codexBridgeState:null)';
+const confirmedBridgeKind = '(globalThis.__codexLastAcquireDecision?.ok&&(globalThis.__codexLastAcquireDecision.runId===(__runId||null)||globalThis.__codexLastAcquireDecision.runId===(__run||null))?globalThis.__codexLastAcquireDecision.kind:null)||"normal"';
+const finishStatus = [
+  '        // Update header status indicator',
+  '        updateStatusIndicator(success, msg.rc);',
+  '        setBusy(false);',
+].join('\n');
+const finishStatusAfter = [
+  '        // Update header status indicator',
+  "        if (run.group?.dataset.runProblem === 'true') {",
+  '            const problemRc = Number(run.group.dataset.errorRc) || (msg.rc != null && msg.rc !== 0 ? msg.rc : null);',
+  "            if (run.statusDot) run.statusDot.style.color = 'var(--accent-error)';",
+  "            if (run.statusTitle) run.statusTitle.textContent = 'Stata Output ' + '(failed)';",
+  "            if (run.rcEl && problemRc != null) run.rcEl.textContent = 'RC ' + String(problemRc);",
+  "            if (run.tabsContainer) run.tabsContainer.style.display = 'flex';",
+  '            if (run.stderrEl && !stderr && success) {',
+  "                run.stderrEl.style.display = 'block';",
+  "                run.stderrEl.innerHTML = problemRc != null ? ('Run failed (RC ' + problemRc + ')') : 'Run failed';",
+  '            }',
+  '            updateStatusIndicator(false, problemRc);',
+  '        } else {',
+  '            updateStatusIndicator(success, msg.rc);',
+  '        }',
+  '        setBusy(false);',
+].join('\n');
 const PAIRS = [
   // Capture the original identity when the non-streaming producers still own
   // their run. Never use the currently active window run to identify history.
-  ['await $RA(__code,__r,__label)', 'await $RA(__code,__r,__label,{source:__source,kind:__recoveryKind,runId:__runId,agentName:' + ORIGIN + '.sanitizeAgentName(__p.agentName||__p.agentId||__req.headers["x-agent-name"])})'],
+  ['sanitizeAgentName(o.agentName):null,kind:o.kind||"normal"});', 'sanitizeAgentName(o.agentName):null,kind:__codexDecision.kind||"normal"});'],
+  ['source:o.source,kind:o.kind,agentName:o.agentName', 'source:o.source,kind:__codexDecision.kind||"normal",agentName:o.agentName'],
+  ['await $RA(__code,__r,__label)', 'await $RA(__code,__r,__label,{source:__source,kind:' + confirmedBridgeKind + ',runId:__runId,agentName:' + ORIGIN + '.sanitizeAgentName(__p.agentName||__p.agentId||__req.headers["x-agent-name"])})'],
   ['await $RA(I,t,Q)', 'await $RA(I,t,Q,{source:"human-selection",runId:__codexHumanRunId})'],
   ['await $RA(s,a,A)', 'await $RA(s,a,A,{source:"human-file",runId:__codexHumanFileRunId})'],
   ['async function $RA(g,A,I){let Q=AyA(A);bF(A,g),Gg.addEntry(g,A,I,kM,lM)}',
     'async function $RA(g,A,I,run){let Q=AyA(A);bF(A,g),Gg.addEntry(g,{...A,__wbCardRun:run},I,kM,lM)}'],
-  ['return{code:g,success:E,hasError:C.hasError,rc:I', MARKER + 'let run=A?.__wbCardRun;return{origin:run?' + ORIGIN + '.originLabel(run):null,originKind:run?' + ORIGIN + '.originOf(run.source,run.kind):null,code:g,success:E,hasError:C.hasError,rc:I'],
+  ['return{code:g,success:E,hasError:C.hasError,rc:I', MARKER + 'let run=A?.__wbCardRun;return{runId:run?.runId||A?.runId||null,origin:run?' + ORIGIN + '.originLabel(run):null,originKind:run?' + ORIGIN + '.originOf(run.source,run.kind):null,code:g,success:E,hasError:C.hasError,rc:I'],
   ['__codexNextOriginLabel(B,true):null}', '__codexNextOriginLabel(B,true):null,originKind:"human"}'],
   ['__codexNextOriginLabel(o,false):null}', '__codexNextOriginLabel(o,false):null,originKind:' + ORIGIN + '.originOf(' + sessionState + '?.source,' + sessionState + '?.kind)}'],
   ['if(I.type==="openDataBrowser"){oB.commands', clipboardHandler + 'if(I.type==="openDataBrowser"){oB.commands'],
@@ -62,6 +88,7 @@ const PAIRS = [
   [applyFinished, applyFinished + '\n        window.stataUI.recordCardOutcome?.(run.group, msg, ' + problem + ');'],
   ["        if (run.statusDot) run.statusDot.style.color = 'var(--accent-warning)';", "        window.stataUI.recordCardOutcome?.(run.group, msg, true);\n        if (run.statusDot) run.statusDot.style.color = 'var(--accent-warning)';"],
   ["        if (run.statusDot) run.statusDot.style.color = 'var(--accent-error)';", "        window.stataUI.recordCardOutcome?.(run.group, msg, true);\n        if (run.statusDot) run.statusDot.style.color = 'var(--accent-error)';"],
+  [finishStatus, finishStatusAfter],
 ];
 
 function unique(source, anchor) {

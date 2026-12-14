@@ -1,6 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const vm = require("node:vm");
 const path = require("node:path");
 const test = require("node:test");
@@ -89,5 +90,38 @@ test("missing/duplicate marker or command echo alone cannot verify a completed p
   const done = transcript("visible-bridge");
   for (const [text, valid] of [[done,true], [example,false], [done+done,false], [done.slice(0,done.indexOf('{res}')),false]]) {
     assert.equal(lifecycle.inspectLogText(text,rid).completionMarkerVerified, valid);
+  }
+});
+
+test("B1 + A2: byte-0 streaming log verification (>64 KB duplicate, active-ID user text) and append/init history projection", () => {
+  const done = transcript("visible-bridge");
+  const pad = "{txt}" + "x".repeat(70000) + "\r\n";
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "wb-proj-b1-"));
+  try {
+    const cases = [
+      ["missing", "", false],
+      ["normal", done, true],
+      ["adjacentDuplicate", done + done, false],
+      ["longLogDuplicate", done + pad + done, false],
+      ["userExampleThenCompletion", example + done, true],
+      ["activeIdTextOnly", same, false],
+      ["activeIdTextAndCompletion", same + done, true],
+    ];
+    for (const [name, content, expected] of cases) {
+      const logFile = path.join(tmpDir, name + ".log");
+      fs.writeFileSync(logFile, content, "utf8");
+      assert.equal(lifecycle.inspectLogText(content, rid).completionMarkerVerified, expected, name + " text");
+      assert.equal(lifecycle.inspectLogFile(logFile, rid).completionMarkerVerified, expected, name + " file");
+    }
+    const raw = example + same + done + "{com}. " + gsnap + "\r\n{txt}ok\r\n";
+    const clean = example + same + "{txt}ok\r\n";
+    const appended = core.displayMessage({ type: "append", entry: { runId: rid, stdout: raw, fullStdout: raw } });
+    assert.equal(appended.entry.stdout, clean);
+    assert.equal(appended.entry.fullStdout, clean);
+    const inited = core.displayMessage({ type: "init", history: [{ runId: rid, stdout: raw, fullStdout: raw }] });
+    assert.equal(inited.history[0].stdout, clean);
+    assert.equal(inited.history[0].fullStdout, clean);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

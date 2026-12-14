@@ -10,7 +10,7 @@ const CORE = path.join(__dirname, "stop_checkpoint_core.js");
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 const LIMITATIONS = [
   "No native execution or complete-session backup/restore has been verified.",
-  "Restore covers the current dataset, selected globals, registered estimates and named graphs only.",
+  "Restore covers the current dataset, selected globals, active and registered estimates and named graphs only.",
   "Active unnamed e()/e(sample), r()/s(), other frames, Mata objects/functions/handles, preserve stack, RNG and settings are not a complete restore contract.",
   "Zero-variable data with observations or dataset metadata requires native regression before use.",
   "HTTP preprocessing, pagination, cancellation and backend reset require separate end-to-end validation.",
@@ -112,6 +112,10 @@ function renderRestore(planFile, directory) {
   for (const key of ["globalsPath", "estimatesPath", "graphsPath", "currentGraphPath", "defaultGraphObjectPath"]) {
     inputs.push(fileRecord(paths[key]));
   }
+  const active = checkpoint.activeRecord(snapshot);
+  requireValue(active, "Missing or invalid active estimate record");
+  for (const file of active.files) inputs.push(fileRecord(file, 1));
+  snapshot.activeBinding = active.binding;
   const estimates = strictNames(paths.estimatesPath);
   const graphs = strictNames(paths.graphsPath);
   const current = fs.readFileSync(paths.currentGraphPath, "utf8").trim();

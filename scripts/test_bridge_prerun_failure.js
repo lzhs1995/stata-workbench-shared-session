@@ -103,6 +103,7 @@ async function run(mode, expected, options = {}) {
         if (mode !== "incomplete") {
           for (const file of [paths.globalsPath, paths.estimatesPath, paths.graphsPath]) fs.writeFileSync(file, "");
           fs.writeFileSync(paths.defaultGraphObjectPath, "0\n");
+          fs.writeFileSync(paths.activePath, `active-v1\t${snapshot.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
         }
       }
       if (["snapshot-timeout", "enrich-timeout", "drain-failed"].includes(mode)) {

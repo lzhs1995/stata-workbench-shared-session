@@ -22,6 +22,7 @@ function writeCheckpointFiles(target) {
   fs.writeFileSync(paths.graphsPath, "good_graph\nbad-name\n", "utf8");
   fs.writeFileSync(paths.currentGraphPath, "good_graph\n", "utf8");
   fs.writeFileSync(paths.defaultGraphObjectPath, "0\n", "utf8");
+  fs.writeFileSync(paths.activePath, `active-v1\t${target.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
   fs.writeFileSync(path.join(paths.stateDir, "estimate_good_est.ster"), "est", "utf8");
   fs.writeFileSync(path.join(paths.stateDir, "graph_good_graph.gph"), "graph", "utf8");
 }

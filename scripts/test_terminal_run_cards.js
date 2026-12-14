@@ -51,6 +51,7 @@ contract.Pk.finishStreamingEntry('mixed', { rc: 0, stdout: '{err}early Stata err
 assert.equal(outgoing.find(m => m.type === 'runFinished').hasError, true, 'earlier error survives successful final rc');
 const run = { source: 'agent', agentName: 'You', runId: 'h1' };
 const origin = contract.JO('display 3', { rc: 0, stdout: '3', __wbCardRun: run });
+assert.equal(origin.runId, 'h1');
 assert.equal(origin.origin, 'You · h1');
 assert.equal(origin.originKind, 'agent', 'an agent display name cannot determine the role');
 const warning = contract.JO('display 4', { rc: 0, stderr: 'previous diagnostic' });
@@ -58,6 +59,7 @@ assert.equal(warning.stderr, 'previous diagnostic', 'entry must retain stderr wi
 assert.equal(contract.JO('display 4', { rc: 0 }).origin, null, 'legacy entry without known owner');
 const human = contract.JO('display 1', { rc: 0, stdout: '1', __wbCardRun: { source: 'human-file', runId: 'h2' } });
 const internal = contract.JO('display 2', { rc: 0, stdout: '2', __wbCardRun: { source: 'internal-recovery', runId: 'h3' } });
+assert.deepEqual([human.runId, internal.runId], ['h2', 'h3']);
 
 function browserChecks() {
   function check(ok, label) { if (!ok) throw new Error(label); }
@@ -101,6 +103,9 @@ function browserChecks() {
   const early = document.querySelector('.entry[data-run-id="early"]');
   check(!shown(early.querySelector('.run-fold')), 'early nonzero result cannot be folded after a later summary');
   check(early.querySelector('.run-error-code').textContent.includes('r(9)'), 'early error remains visible after a later rc 0');
+  check(document.getElementById('run-status-title-early').textContent.includes('Stata Output (failed)'), 'early nonzero taskDone keeps failed card title');
+  check(document.getElementById('run-rc-early').textContent.includes('RC 9'), 'early nonzero taskDone keeps nonzero RC badge');
+  check(shown(document.getElementById('run-tabs-early')), 'early nonzero taskDone keeps output/errors tabs visible');
   check(shown(stop), 'toolbar Stop outside every card');
 }
 

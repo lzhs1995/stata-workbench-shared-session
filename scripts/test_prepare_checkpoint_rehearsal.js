@@ -36,6 +36,7 @@ try {
   fs.writeFileSync(path.join(state, "graphs.txt"), "plot\n");
   fs.writeFileSync(path.join(state, "current_graph.txt"), "plot\n");
   fs.writeFileSync(path.join(state, "default_graph_object.txt"), "0\n");
+  fs.writeFileSync(path.join(state, "active.tsv"), `active-v1\t${plan.snapshot.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
   assert.throws(() => rehearsal.renderRestore(planFile, restoreOutput), /ENOENT/);
   assert.strictEqual(fs.existsSync(restoreOutput), false);
   fs.writeFileSync(path.join(state, "estimate_saved.ster"), "SYNTHETIC-NOT-STATA");
@@ -61,6 +62,7 @@ try {
   assert.strictEqual(report.nativeExecutionVerified, false);
   assert.strictEqual(report.completeSessionRestoreVerified, false);
   assert.ok(report.inputs.some((item) => item.path.endsWith("estimate_saved.ster")));
+  assert.ok(report.inputs.some((item) => item.path.endsWith("active.tsv")));
   assert.ok(report.inputs.some((item) => item.path.endsWith("graph_plot.gph")));
   assert.throws(() => rehearsal.renderRestore(planFile, restoreOutput), /already exists/);
   assert.deepStrictEqual(fs.readFileSync(planFile), original);

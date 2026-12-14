@@ -172,6 +172,7 @@ try {
     fs.writeFileSync(paths.graphsPath, "", "utf8");
     fs.writeFileSync(paths.currentGraphPath, "", "utf8");
     fs.writeFileSync(paths.defaultGraphObjectPath, "1\n", "utf8");
+    fs.writeFileSync(paths.activePath, `active-v1\t${snapshot.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
     const code = checkpoint.restoreCode(snapshot);
     assert.ok(code && code !== checkpoint.REFUSED_RESTORE_CODE, `${c.name}: restore must be offered`);
     // 恢复前的会话处在被打断的运行之后：随便什么 N、k。

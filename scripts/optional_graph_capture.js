@@ -5,8 +5,8 @@ const crypto = require("node:crypto");
 const { graphCommand } = require("./visible_log_projection");
 
 // Unambiguous straight-line commands only. Do not interpret general Stata.
-const plainGraph = /^(?:(?:quietly|noisily)\s+)?(?:twoway\s+)?(?:scatter|line|connected|area|histogram|kdensity)\s+[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*(?:\s*,\s*[A-Za-z_0-9 ().-]+)?$/i;
-const plainData = /^(?:(?:quietly|noisily|capture)\s+)*(?:clear|sysuse\s+[\w, ]+|set\s+(?:obs\s+\d+|more\s+(?:on|off)|trace\s+(?:on|off))|(?:generate|gen|replace|summarize|regress|ereturn\s+list|display)\b[\w %+*().,=\/-]*)$/i;
+const plainGraph = /^(?:(?:qui(?:etly)?|noi(?:sily)?)\s+)*(?:twoway\s+)?(?:scatter|line|connected|area|histogram|kdensity)\s+[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*(?:\s*,\s*[A-Za-z_0-9 ().-]+)?$/i;
+const plainData = /^(?:(?:qui(?:etly)?|noi(?:sily)?|cap(?:ture)?)\s+)*(?:clear|sysuse\s+[\w, ]+|set\s+(?:obs\s+\d+|more\s+(?:on|off)|trace\s+(?:on|off))|(?:generate|gen|replace|summarize|regress|ereturn\s+list|display)\b[\w %+*().,=\/-]*)$/i;
 const safeOptions = /^(?:(?:msymbol|mcolor|lcolor|lpattern|bins|bin|width)\([\w. -]+\)\s*)+$/i;
 function slots(text) {
   if (typeof text !== "string" || text.length > 300000 || /[\0\u001a]|\/\*|\*\/|\/\//.test(text)) return [];

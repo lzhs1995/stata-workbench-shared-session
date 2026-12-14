@@ -20,7 +20,7 @@ before(selection, '    const optionalGraph = !graphScan.doFilePath && preparedCo
 after('      source: sourceName,\n      cwd: cwd || null,\n      mode,', '\n      optionalGraph,');
 // A known zero draw count makes the delta detector skip a same-second redraw.
 pairs.push(['    let graphCommandCount = 0;\n    let snapshotRoot = null;',
-  '    let graphCommandCount = includeGraphs ? undefined : 0;\n    let snapshotRoot = null;']);
+  '    let graphCommandCount = includeGraphs ? (graphScan.doFilePath ? undefined : require("../scripts/graph_delta_core").analyzeGraphCode(text).graphCommandCount) : 0;\n    let snapshotRoot = null;']);
 pairs.push(['function __codexPrepareHumanFileGraphRun(filePath, runId, cwd) {',
   'function __codexPrepareHumanFileGraphRun(filePath, runId, cwd, graphSource = "human-file") {']);
 pairs.push(['__codexPrepareHumanFileGraphRun(__codexBridgeDoFile,__run,__cwd)',

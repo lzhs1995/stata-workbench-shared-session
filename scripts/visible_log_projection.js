@@ -7,6 +7,18 @@ const crypto = require("node:crypto");
 const secret = crypto.randomBytes(32);
 const sources = ["manual-selection", "human-file", "terminal-input", "visible-bridge"];
 const states = new Map();
+const issuedRuns = new Set();
+
+function rememberIssued(runId) {
+  if (!issuedRuns.has(runId) && issuedRuns.size >= 4096) {
+    issuedRuns.delete(issuedRuns.values().next().value);
+  }
+  issuedRuns.add(runId);
+}
+
+function hasBoundCompletion(runId) {
+  return issuedRuns.has(String(runId || ""));
+}
 
 function boundary(runId, source) {
   if (!sources.includes(source) || !/^[A-Za-z0-9_.-]+$/.test(runId || "")) throw new Error("invalid control source or run ID");
@@ -15,11 +27,15 @@ function boundary(runId, source) {
 }
 
 function completionCommand(runId, source) {
-  return "* " + boundary(runId, source) + '\ndisplay as text "___CODEX_RUN_DONE_' + runId + '___"';
+  const tag = boundary(runId, source);
+  rememberIssued(runId);
+  return "* " + tag + '\ndisplay as text "___CODEX_RUN_DONE_' + runId + '___"';
 }
 
 function graphCommand(runId, source) {
-  return "__wb_gsnap " + runId + " " + boundary(runId, source);
+  const tag = boundary(runId, source);
+  rememberIssued(runId);
+  return "__wb_gsnap " + runId + " " + tag;
 }
 
 function newState(runId, source) {
@@ -44,11 +60,24 @@ function project(text, state) {
   return text.replace(/[^\n]*(?:\n|$)/g, line => consume(line, state) ? "" : line);
 }
 
+function projectEntry(entry) {
+  const rid = entry?.runId || entry?.__wbCardRun?.runId;
+  if (!entry || typeof entry !== "object" || !/^[A-Za-z0-9_.-]+$/.test(rid || "")) return entry;
+  const result = { ...entry };
+  for (const field of ["stdout", "fullStdout"]) {
+    if (entry[field]) result[field] = project(entry[field], newState(rid));
+  }
+  return result;
+}
+
 // The MCP client hands onLog complete physical lines (and one final unterminated
 // line). Keep only its control phase between calls. Other terminal messages
 // carry snapshots, so each gets an independent parser for its own run ID.
 function displayMessage(msg) {
-  if (!msg || !/^[A-Za-z0-9_.-]+$/.test(msg.runId || "")) return msg;
+  if (!msg || typeof msg !== "object") return msg;
+  if (msg.type === "append" && msg.entry) return { ...msg, entry: projectEntry(msg.entry) };
+  if (msg.type === "init" && Array.isArray(msg.history)) return { ...msg, history: msg.history.map(projectEntry) };
+  if (!/^[A-Za-z0-9_.-]+$/.test(msg.runId || "")) return msg;
   if (msg.type === "runLogAppend") {
     const state = states.get(msg.runId) || newState(msg.runId);
     const text = project(msg.text, state);
@@ -91,4 +120,4 @@ async function displayPage(read, runId, path, offset, limit) {
   return { ...page, data: kept.join("") };
 }
 
-module.exports = { completionCommand, graphCommand, newState, consume, displayMessage, displayPage };
+module.exports = { completionCommand, graphCommand, hasBoundCompletion, newState, consume, projectEntry, displayMessage, displayPage };

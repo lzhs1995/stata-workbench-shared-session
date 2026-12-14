@@ -226,6 +226,7 @@ function scriptedStata(snapshot, { go, peak = 1000, holdMs = 0, record = true, c
     fs.writeFileSync(snapshot.estimatesPath, "");
     fs.writeFileSync(snapshot.graphsPath, "");
     fs.writeFileSync(snapshot.defaultGraphObjectPath, "0\n");
+    fs.writeFileSync(snapshot.activePath, `active-v1\t${snapshot.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
     return { success: true, rc: 0 };
   };
 }
@@ -343,6 +344,118 @@ async function atomicPaths() {
     } });
     assert.equal(D.reservedBytes(s.disk.volume, s.disk), 0);
   });
+
+  await t("Fallback re-admission low disk: human skips cleanly, Agent refuses 507 without writing fallback", async () => {
+    const makePartial = (name, route, statfs) => {
+      const dir = freshDir(name);
+      const reservationDir = path.join(dir, "reservations");
+      const snapshot = { path: path.join(dir, `codex_prerun_agent_state_${name}.dta`), runId: name, sourceMode: route === "human" ? "human-file" : "visible-bridge" };
+      const disk = D.admit({ route, dir, reservationDir, statfs });
+      const runSelection = async () => {
+        fs.writeFileSync(snapshot.peakPath, `peak\t${snapshot.checkpointNonce}\t${String(2 * GB).padStart(21)}\t1\n`);
+        fs.writeFileSync(snapshot.path, Buffer.alloc(4096));
+        fs.writeFileSync(snapshot.snapshotReadyPath, `ready\t${snapshot.checkpointNonce}\tdata\n`);
+        return { success: false, rc: 1 };
+      };
+      return { snapshot, disk, dir, reservationDir, runSelection };
+    };
+    const h = makePartial("fb-human", "human", statfsBytes(25 * GB, 25 * GB, 19 * GB, 19 * GB));
+    const ha = C.beginAtomic({ snapshot: h.snapshot, runSelection: h.runSelection, stataString: q, disk: h.disk });
+    await ha.snapshotReady;
+    h.snapshot.bytes = fs.statSync(h.snapshot.path).size;
+    let hFallback = 0;
+    const hDone = await C.completeAtomic(ha, { legacyRunSelection: async () => { hFallback += 1; return { rc: 0 }; } });
+    assert.deepEqual([hFallback, hDone.checkpoint, hDone.disk.dispatch, hDone.bytes, fs.existsSync(h.snapshot.path)],
+      [0, "skipped-low-disk", true, null, false]);
+    assert.equal(D.reservedBytes(h.disk.volume, h.disk), 0);
+
+    const a = makePartial("fb-agent", "agent", statfsBytes(25 * GB, 25 * GB, 21 * GB, 21 * GB));
+    const aa = C.beginAtomic({ snapshot: a.snapshot, runSelection: a.runSelection, stataString: q, disk: a.disk });
+    await aa.snapshotReady;
+    a.snapshot.bytes = fs.statSync(a.snapshot.path).size;
+    let aFallback = 0;
+    await assert.rejects(
+      C.completeAtomic(aa, { legacyRunSelection: async () => { aFallback += 1; return { rc: 0 }; } }),
+      (e) => e.code === "REFUSED_NOT_DISPATCHED" && e.__codexPreRunTimeout.status === 507
+    );
+    assert.deepEqual([aFallback, a.snapshot.checkpoint, a.snapshot.bytes, fs.existsSync(a.snapshot.path)],
+      [0, "skipped-low-disk", null, false]);
+    assert.equal(D.reservedBytes(a.disk.volume, a.disk), 0);
+  });
+
+  // The first two samples admit the original checkpoint. The next two are
+  // taken for its fallback. A later recovery in free space cannot undo them.
+  for (const row of [
+    { name: "first sample low", first: 19, available: 19 },
+    { name: "second sample low", second: 19, available: 19 },
+    { name: "peak reaches floor", second: 22, available: 22 },
+    { name: "human warning", route: "human", second: 19, available: 19, allow: true },
+    { name: "one-run exception", action: "run once", second: 21, available: 21, allow: true },
+    { name: "blank exception", action: "  ", second: 21, available: 21 },
+    { name: "unknown sample", unknown: "free-space-sample", available: null },
+    { name: "human unknown", route: "human", unknown: "free-space-sample", available: null, allow: true },
+    { name: "peer takes part of budget", peer: 3 },
+    { name: "peer consumes budget", peer: 5 },
+    { name: "peer exits between samples", priorPeer: 3 },
+    { name: "human peer reservation", route: "human", peer: 3, allow: true },
+    { name: "cannot reserve", unknown: "reserved-bytes" },
+  ]) {
+    await t("Fallback retains " + row.name, async () => {
+      let samples = 0;
+      let peer;
+      const statfs = () => {
+        samples++;
+        if (samples === 3) {
+          if (row.priorPeer) peer = D.reserve(s.disk.volume, row.priorPeer * GB, s.disk);
+          if (row.first) return { bavail: row.first * GB, bsize: 1 };
+        }
+        if (samples === 4) {
+          if (row.priorPeer) D.release(peer);
+          if (row.unknown === "free-space-sample") throw new Error("sample unavailable");
+          if (row.peer) peer = D.reserve(s.disk.volume, row.peer * GB, s.disk);
+          if (row.unknown === "reserved-bytes") {
+            fs.rmdirSync(s.reservationDir);
+            fs.writeFileSync(s.reservationDir, "unavailable");
+          }
+          return { bavail: (row.second ?? 25) * GB, bsize: 1 };
+        }
+        return { bavail: 25 * GB, bsize: 1 };
+      };
+      const s = setup("retry-samples", { statfs, route: row.route || "agent", userAction: row.action },
+        { go: true, peak: 2 * GB });
+      const snap = s.snapshot;
+      if (row.route === "human") snap.sourceMode = "human-file";
+      const atomic = C.beginAtomic({ snapshot: snap, disk: s.disk, stataString: q,
+        runSelection: async (...args) => { await s.runSelection(...args); return { rc: 1 }; } });
+      await atomic.snapshotReady;
+      let calls = 0;
+      const result = C.completeAtomic(atomic, { legacyRunSelection: async () => { calls++; return { rc: 0 }; } });
+      if (row.allow) {
+        assert.equal(await result, snap);
+        const cards = [];
+        D.enforce(snap, { notify: text => cards.push(text) });
+        assert.equal(cards.length, 1);
+        if (row.action) assert.equal(snap.disk.userAction, row.action);
+      } else {
+        await assert.rejects(result, e => e.code === D.REFUSED_NOT_DISPATCHED &&
+          e.__codexPreRunTimeout.status === 507 && !e.__codexPreRunTimeout.payloadDispatched);
+      }
+      assert.deepEqual([samples, calls, snap.fallbackDispatchCount, snap.disk.dispatch], [row.first ? 3 : 4, 0, 0, !!row.allow]);
+      assert.deepEqual([snap.checkpoint, snap.disk.checkpoint], [D.SKIPPED_LOW_DISK, D.SKIPPED_LOW_DISK]);
+      assert.deepEqual([snap.disk.sampleCount, snap.disk.peakBytes], [row.first ? 1 : 2, 2 * GB]);
+      assert.equal(snap.disk.availableBytes, row.available === null ? null : (row.available ?? 25) * GB);
+      assert.equal(snap.disk.reservedBytes, row.unknown === "reserved-bytes" ? null : (row.peer || row.priorPeer || 0) * GB);
+      assert.deepEqual(snap.disk.unknown, row.unknown ? [row.unknown] : []);
+      assert.deepEqual([snap.diskPending, snap.diskReservation, snap.bytes], [null, null, null]);
+      assert.ok(!fs.existsSync(snap.path) && !fs.existsSync(snap.stateDir));
+      if (row.unknown !== "reserved-bytes") {
+        assert.equal(D.reservedBytes(s.disk.volume, s.disk), (row.peer || 0) * GB);
+        if (row.peer) assert.ok(fs.existsSync(peer));
+        D.release(peer);
+        assert.equal(D.reservedBytes(s.disk.volume, s.disk), 0);
+      }
+    });
+  }
 
   await t("P.6 Stop readiness and cleanup for a skipped checkpoint", () => {
     const ready = C.softStopReadiness({ ok: true, checkpoint: "skipped-low-disk" }, null);

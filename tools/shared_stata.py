@@ -85,12 +85,15 @@ WARMUP_REFUSALS = ("PRE_RUN_BACKEND_WARMUP_TIMEOUT", "PRE_RUN_BACKEND_WARMUP_FAI
 # v0.2.2 D0：检查点写后可用空间 <= 20 GB 时 Agent 运行在派发前被拒（HTTP 507）。
 # 不可自动重试：要用户原话经 run --user-action 授权单次无检查点运行。
 DISK_REFUSALS = ("low-disk-no-checkpoint",)
-REFUSAL_STAGES = {**{reason: "backend-warmup" for reason in WARMUP_REFUSALS},
+BACKEND_START_HTTP = {"PRE_RUN_BACKEND_START_FAILED": 500, "PRE_RUN_BACKEND_START_CANCELLED": 500,
+                      "PRE_RUN_BACKEND_START_TIMEOUT": 504}
+REFUSAL_STAGES = {**dict.fromkeys(BACKEND_START_HTTP, "backend-start"),
+                  **{reason: "backend-warmup" for reason in WARMUP_REFUSALS},
                   **{reason: "disk-admission" for reason in DISK_REFUSALS}}
 
 
 def prerun_refusal(http, body):
-    """扩展在派发前明确拒绝（warm-up 超时/失败/Stop、低磁盘无检查点）：payloadDispatched 为 false，返回原因和能否重试。
+    """扩展在派发前明确拒绝（后端启动、warm-up 超时/失败/Stop、低磁盘无检查点）：payloadDispatched 为 false，返回原因和能否重试。
     不是这种明确拒绝就返回 None（照旧按「执行未确认」处理，不重试）。"""
     if not isinstance(body, dict) or type(http) is not int or http == 200:
         return None
@@ -104,6 +107,22 @@ def prerun_refusal(http, body):
         return None
     if envelope.get("payloadDispatched") is not False or envelope.get("preRunStage") != REFUSAL_STAGES[envelope["reasonCode"]]:
         return None
+    reason = envelope["reasonCode"]
+    if reason in BACKEND_START_HTTP:
+        # A transport error alone cannot establish a pre-dispatch refusal.
+        # The visible bridge sends matching flat and nested guard records.
+        nested = envelope.get("preRunFailure")
+        if (http != BACKEND_START_HTTP[reason] or not isinstance(nested, dict)
+                or (envelope is not body and set(body) != {"_httperror"})
+                or type(envelope.get("runId")) is not str or not envelope["runId"].strip()):
+            return None
+        for record in (envelope, nested):
+            if (record.get("ok") is not False or type(record.get("status")) is not int
+                    or record["status"] != http or record.get("error") != reason or record.get("reasonCode") != reason
+                    or record.get("preRunStage") != "backend-start" or record.get("payloadDispatched") is not False
+                    or record.get("runId") != envelope["runId"] or record.get("recoveryRequired") is not False
+                    or record.get("sourceMode") != "visible-bridge" or record.get("retryable", False) is not False):
+                return None
     return {"reasonCode": envelope["reasonCode"], "payloadDispatched": False,
             "retryable": envelope.get("retryable") is True, "retryAfterMs": envelope.get("retryAfterMs"),
             "lastStatus": envelope.get("lastStatus"), "message": envelope.get("message")}

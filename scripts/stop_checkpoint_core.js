@@ -63,6 +63,9 @@ function checkpointPaths(snapshot) {
     snapshotReadyPath: path.join(stateDir, "snapshot.ready"),
     globalsPath: path.join(stateDir, "globals.b64.tsv"),
     estimatesPath: path.join(stateDir, "estimates.txt"),
+    activePath: path.join(stateDir, "active.tsv"),
+    activeModel: path.join(stateDir, "active.ster"),
+    activeMask: path.join(stateDir, "active-sample.dta"),
     graphsPath: path.join(stateDir, "graphs.txt"),
     currentGraphPath: path.join(stateDir, "current_graph.txt"),
     defaultGraphObjectPath: path.join(stateDir, "default_graph_object.txt"),
@@ -107,6 +110,112 @@ function snapshotReadyRecord(snapshot) {
   }
 }
 
+// Active e() is independent of the registered inventory. Never splice untrusted
+// model names into Stata code. The new record is required even for no active e().
+function activeRecord(snapshot) {
+  try {
+    const nonce = checkpointNonce(snapshot);
+    const { stateDir, activePath, activeModel, activeMask } = checkpointPaths(snapshot);
+    if (!fs.lstatSync(stateDir).isDirectory()) return null;
+    const stat = fs.lstatSync(activePath);
+    if (!nonce || !stat.isFile() || stat.size > 512) return null;
+    const text = fs.readFileSync(activePath, 'utf8');
+    const m = /^active-v1\t([0-9a-f]{32})\t(none|cmd|user|unset)\t([A-Za-z0-9+/]+=*)\t(0|[1-9]\d{0,14})\t([A-Za-z0-9+/]*=*)\t([A-Za-z0-9+/]*=*)\r?\n$/.exec(text);
+    if (!m || m[0] !== text || m[1] !== nonce) return null;
+    const [, , who, frame, n, cmd, name] = m;
+    for (const field of [frame,cmd,name]) {
+      if (Buffer.from(field, 'base64').toString('base64') !== field) return null;
+    }
+    if ((who === 'none') !== !cmd || (!cmd && name)) return null;
+    if (name && !readNames(checkpointPaths(snapshot).estimatesPath).some(n => Buffer.from(n).toString('base64') === name)) return null;
+    const masked = who === 'cmd' || who === 'user';
+    const files = [activePath];
+    if (cmd) files.push(activeModel);
+    if (masked) files.push(activeMask);
+    const identity = [snapshot.path, ...files].map(file => {
+      const st = fs.lstatSync(file, {bigint:true});
+      if (!st.isFile() || st.size < 1n) throw new Error('missing active component');
+      return [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].join('/');
+    }).join('|');
+    const binding = crypto.createHash('sha256').update(text).update(identity).digest('hex');
+    if (snapshot.activeBinding && snapshot.activeBinding !== binding) return null;
+    return {who, frame, n, cmd, name, masked, files, binding,
+      bytes:files.reduce((sum,file)=>sum+fs.statSync(file).size,0)};
+  } catch { return null; }
+}
+
+function activeCapture(snapshot, paths, q) {
+  const nonce = checkpointNonce(snapshot);
+  if (!nonce) throw new Error('missing active nonce');
+  return [
+    'local __wb_am_who none',
+    'mata: st_local("__wb_am_frame64", base64encode(st_framecurrent()))',
+    'mata: st_local("__wb_am_cmd64", base64encode(st_global("e(cmd)")))',
+    'mata: st_local("__wb_am_name64", base64encode(st_global("e(_estimates_name)")))',
+    'local __wb_am_n = strtrim(string(c(N), "%20.0f"))',
+    'if "`__wb_am_cmd64\'" != "" {',
+    '    quietly estimates esample',
+    '    local __wb_am_who "`r(who)\'"',
+    '    if "`__wb_am_who\'" == "zero\'d" local __wb_am_who unset',
+    '    if !inlist("`__wb_am_who\'", "cmd", "user", "unset") error 459',
+    '    quietly estimates save "' + q(paths.activeModel) + '", replace',
+    '    if "`__wb_am_who\'" != "unset" {',
+    '        quietly generate byte `__wb_am_bit\' = e(sample)',
+    '        quietly assert inlist(`__wb_am_bit\',0,1)',
+    '        frame put `__wb_am_bit\', into(`__wb_am_frame\')',
+    '        frame `__wb_am_frame\': rename `__wb_am_bit\' wb_sample',
+    '        frame `__wb_am_frame\': quietly save "' + q(paths.activeMask) + '", replace',
+    '        frame drop `__wb_am_frame\'',
+    '        drop `__wb_am_bit\'',
+    '    }',
+    '}',
+    'file open `__wb_am_fh\' using "' + q(paths.activePath) + '", write text replace',
+    'file write `__wb_am_fh\' "active-v1" _tab "' + nonce + '" _tab "`__wb_am_who\'" _tab "`__wb_am_frame64\'" _tab "`__wb_am_n\'" _tab "`__wb_am_cmd64\'" _tab "`__wb_am_name64\'" _n',
+    'file close `__wb_am_fh\'',
+  ];
+}
+
+function activePreflight(record, paths, q, datasetOnly) {
+  const lines = [
+    'mata: assert(st_framecurrent() == base64decode("' + record.frame + '"))',
+  ];
+  if (record.masked && !datasetOnly) lines.push(
+    'tempname __wb_am_frame',
+    'frame create `__wb_am_frame\'',
+    'frame `__wb_am_frame\': quietly use "' + q(paths.activeMask) + '", clear',
+    'frame `__wb_am_frame\': confirm byte variable wb_sample, exact',
+    'frame `__wb_am_frame\': if c(k) != 1 | c(N) != ' + record.n + ' error 459',
+    'frame `__wb_am_frame\': quietly assert inlist(wb_sample,0,1)'
+  );
+  return lines;
+}
+
+// No multiline blocks in restore (selection replay). The final activation must
+// follow every named estimate, graph and discard. Never refit the user's model.
+function activeRestore(record, paths, q) {
+  if (!record.cmd) return ['ereturn clear'];
+  const lines = [
+    'if c(N) != ' + record.n + ' error 459',
+    'quietly estimates use "' + q(paths.activeModel) + '"',
+    'mata: assert(st_global("e(cmd)") == base64decode("' + record.cmd + '"))',
+  ];
+  if (record.masked) {
+    lines.push('quietly estimates esample: if _frval(`__wb_am_frame\',wb_sample,_n) == 1, replace');
+    // estimates_sample.ado marks all manual resets as user. Undo only the
+    // provenance marker it just added when the original source was cmd.
+    if (record.who === 'cmd') lines.push('mata: st_global("e(_estimates_sample)", "")');
+    lines.push('quietly assert e(sample) == _frval(`__wb_am_frame\',wb_sample,_n)',
+      'frame drop `__wb_am_frame\'');
+  }
+  // Reposting e(sample) on Stata 19.5 removes the active result name.
+  if (record.name) lines.push('mata: st_global("e(_estimates_name)", base64decode("' + record.name + '"), "hidden")');
+  const who = record.who === 'unset' ? "zero'd" : record.who;
+  lines.push('quietly estimates esample',
+    'if "`r(who)\'" != "' + who + '" error 459',
+    'mata: assert(st_global("e(_estimates_name)") == base64decode("' + record.name + '"))');
+  return lines;
+}
+
 function checkpointCode(snapshot, stataString) {
   const paths = checkpointPaths(snapshot);
   const q = (value) => safeStataPath(value, stataString);
@@ -124,6 +233,7 @@ function checkpointCode(snapshot, stataString) {
     `    file write \`__codex_gbl_fh' "\`__codex_name'" _tab "\`__codex_encoded'" _n`,
     "}",
     "file close `__codex_gbl_fh'",
+    ...activeCapture(snapshot, paths, q),
     // est_expand enumerates only registered estimates without the display
     // command's temporary activation of every model.
     "quietly est_expand _all",
@@ -163,6 +273,8 @@ function checkpointCode(snapshot, stataString) {
     "nobreak {",
     "tempname __codex_cp_r __codex_cp_e",
     "tempvar __codex_cp_esample",
+    "tempname __wb_am_fh __wb_am_frame",
+    "tempvar __wb_am_bit",
     "local __codex_cp_changed = c(changed)",
     // Locals belong to this checkpoint DO, never to Mata's external namespace.
     'mata: st_local("__codex_cp_snames", invtokens(st_dir("s()", "macro", "*")\'))',
@@ -175,6 +287,10 @@ function checkpointCode(snapshot, stataString) {
     "_return hold `__codex_cp_r'",
     "local __codex_cp_eheld = 0",
     "capture noisily {",
+    // A bare ereturn post can leave e(b) with no e(cmd). Test before hold:
+    // neither the named registry nor estimates save can represent that state.
+    '    mata: st_local("__wb_no_model", strofreal(st_global("e(cmd)")=="" & (rows(st_dir("e()","macro","*"))+rows(st_dir("e()","numscalar","*"))+rows(st_dir("e()","matrix","*")))>0))',
+    "    if `__wb_no_model' == 1 error 459",
     // The sample holder is in the original frame. atomicCheckpointCode takes
     // its dataset snapshot BEFORE this block and never clears that frame.
     "    _estimates hold `__codex_cp_e', copy restore nullok varname(`__codex_cp_esample')",
@@ -184,6 +300,11 @@ function checkpointCode(snapshot, stataString) {
     "    }",
     "}",
     "local __codex_cp_rc = _rc",
+    // Release transient sample objects on Break before restoring held state.
+    "capture file close `__wb_am_fh'",
+    "capture frame drop `__wb_am_frame'",
+    "capture confirm variable `__wb_am_bit', exact",
+    "if _rc == 0 capture drop `__wb_am_bit'",
     "local __codex_cp_e_rc = 0",
     "    if `__codex_cp_eheld' {",
     "        capture _estimates unhold `__codex_cp_e'",
@@ -319,6 +440,8 @@ function peakGateCode(snapshot, stataString, budgetBytes) {
     "capture noisily {",
     "    quietly memory",
     "    scalar `__wb_dk_peak' = r(stata_sr_a)",
+    "    scalar `__wb_dk_peak' = scalar(`__wb_dk_peak') + 65536",
+    "    if \"`e(cmd)'\" != \"\" scalar `__wb_dk_peak' = scalar(`__wb_dk_peak') + r(stata_sr_a) + c(N) + 1114112",
     "    mata: st_local(\"__wb_dk_frames\", invtokens(st_framedir()'))",
     "    foreach __wb_dk_f of local __wb_dk_frames {",
     "        frame `__wb_dk_f' {",
@@ -437,6 +560,7 @@ function initializeCheckpoint(snapshot, options = {}) {
       ? options.checkpointNonce
       : ((!options.cleanStart && checkpointNonce(snapshot)) ||
         crypto.randomBytes(16).toString("hex")),
+    activeBinding: null, activePresent: false, activeBytes: 0,
     stateComplete: false,
     stateError: null,
     sourceMode: snapshot.sourceMode || options.sourceMode || null,
@@ -447,6 +571,7 @@ function initializeCheckpoint(snapshot, options = {}) {
 
 function finalizeCheckpoint(snapshot, result) {
   const paths = checkpointPaths(snapshot);
+  const active = activeRecord(snapshot);
   const estimates = readNames(paths.estimatesPath);
   const graphs = readNames(paths.graphsPath);
   const globals = fs.existsSync(paths.globalsPath)
@@ -455,10 +580,13 @@ function finalizeCheckpoint(snapshot, result) {
   const defaultGraphObjectPreexisting = readBinaryFlag(paths.defaultGraphObjectPath);
   const ok = result?.success !== false && !result?.error && Number(result?.rc || 0) === 0;
   Object.assign(snapshot, {
-    stateComplete: ok && fs.existsSync(paths.globalsPath) &&
+    activeBinding: active?.binding || null,
+    activePresent: Boolean(active?.cmd),
+    activeBytes: active?.bytes || 0,
+    stateComplete: ok && !!active && fs.existsSync(paths.globalsPath) &&
       fs.existsSync(paths.estimatesPath) && fs.existsSync(paths.graphsPath) &&
       defaultGraphObjectPreexisting !== null,
-    stateError: ok ? null : (result?.error?.message || result?.error || result?.stderr || "checkpoint command failed"),
+    stateError: ok ? (active ? null : "atomic checkpoint state incomplete (missing or invalid active estimate record)") : (result?.error?.message || result?.error || result?.stderr || "checkpoint command failed"),
     defaultGraphObjectPreexisting: defaultGraphObjectPreexisting === null
       ? null
       : defaultGraphObjectPreexisting === 1,
@@ -499,7 +627,7 @@ function settleDiskGate(snapshot, mayReserve) {
 }
 
 // D0 second sample, right before the checkpoint writes. Returns the write
-// budget for the peak gate, or { skip: true } when nothing may be written.
+// budget for the peak gate and the same inputs for fallback re-admission.
 function diskBudget(snapshot, admission) {
   if (!admission) return {};
   const pending = {
@@ -526,7 +654,7 @@ function diskBudget(snapshot, admission) {
         if (Number.isSafeInteger(budget) && budget > 0) {
           disk.updateReservation(snapshot.diskReservation, budget);
           snapshot.diskPending = pending;
-          return { budgetBytes: budget };
+          return { budgetBytes: budget, pending };
         }
       } catch { pending.reservedBytes = null; }
       disk.release(snapshot.diskReservation);
@@ -540,7 +668,7 @@ function diskBudget(snapshot, admission) {
     peakMeasured: false,
   };
   snapshot.checkpoint = snapshot.disk.checkpoint;
-  return { skip: true };
+  return { skip: true, pending };
 }
 
 function waitForSnapshot(snapshot, workPromise, options = {}) {
@@ -766,21 +894,54 @@ async function completeAtomic(atomic, options = {}) {
     ? options.legacyRunSelection
     : (options.allowFallback === false ? null : atomic.runSelection);
   if (typeof fallback === "function") {
-    atomic.fallbackDispatchCount += 1;
-    completed.snapshot.fallbackDispatchCount = atomic.fallbackDispatchCount;
     const snap = completed.snapshot;
     if (atomic.diskAdmission) {
       // The original transport has released its budget. Other windows may
       // have started in the meantime. Re-admit before the fallback write.
       const peak = snap.disk && snap.disk.peakBytes;
-      const admission = disk.admit({ ...atomic.diskAdmission, sourceMode: snap.sourceMode, runId: snap.runId });
-      const budget = diskBudget(snap, admission);
-      snap.diskPending = null;
-      if (!Number.isSafeInteger(peak) || budget.skip || peak >= budget.budgetBytes) {
-        disk.release(snap.diskReservation);
-        throw new Error("insufficient disk budget for checkpoint fallback");
+      const peakKnown = Number.isSafeInteger(peak) && peak >= 0;
+      let admission;
+      try {
+        admission = disk.admit({ ...atomic.diskAdmission, sourceMode: snap.sourceMode, runId: snap.runId });
+      } catch (error) {
+        if (error && error.code === disk.REFUSED_NOT_DISPATCHED) {
+          cleanup(snap);
+          snap.diskReservation = null;
+          snap.bytes = null;
+          snap.checkpoint = disk.SKIPPED_LOW_DISK;
+          // Admission failed on the first sample. The earlier successful
+          // checkpoint budget cannot describe this refusal.
+          const refusal = error.__codexPreRunTimeout;
+          snap.disk = {
+            ...disk.decide({ samples: [refusal.availableBytes], reservedBytes: refusal.reservedBytes,
+              peak: peakKnown ? peak : null, route: atomic.diskAdmission.route }),
+            peakMeasured: peakKnown,
+          };
+        }
+        throw error;
       }
+      const budget = diskBudget(snap, admission);
+      // Reuse both samples and the larger peer reservation measured while
+      // holding our claim. A third reading after release can hide a low point.
+      const decision = disk.decide({ ...budget.pending, peak: peakKnown ? peak : null });
+      snap.diskPending = null;
+      if (budget.skip || decision.checkpoint !== "write") {
+        disk.release(snap.diskReservation);
+        snap.diskReservation = null;
+        cleanup(snap);
+        snap.bytes = null;
+        if (decision.checkpoint === "write") throw new Error("checkpoint fallback missing disk reservation");
+        snap.disk = { ...decision, peakMeasured: peakKnown };
+        snap.checkpoint = disk.SKIPPED_LOW_DISK;
+        if (!decision.dispatch) {
+          throw disk.refusalError(decision, { runId: snap.runId, sourceMode: snap.sourceMode });
+        }
+        return snap;
+      }
+      snap.disk = { ...decision, peakMeasured: true };
     }
+    atomic.fallbackDispatchCount += 1;
+    completed.snapshot.fallbackDispatchCount = atomic.fallbackDispatchCount;
     try {
       await enrich({
         snapshot: completed.snapshot,
@@ -791,6 +952,7 @@ async function completeAtomic(atomic, options = {}) {
       });
     } finally {
       disk.release(snap.diskReservation);
+      snap.diskReservation = null;
     }
   }
   if (!completed.snapshot.stateComplete) {
@@ -828,6 +990,8 @@ function restoreCode(snapshot, stataString, options = {}) {
   const q = (value) => safeStataPath(value, stataString);
   const ready = snapshotReadyRecord(snapshot);
   if (!ready) return "";
+  const active = activeRecord(snapshot);
+  if (!active) return REFUSED_RESTORE_CODE;
   const defaultGraphObjectPreexisting = readBinaryFlag(paths.defaultGraphObjectPath);
   if (defaultGraphObjectPreexisting === null) return REFUSED_RESTORE_CODE;
   // datasetOnly：升级路径（L2）专用的降级恢复。只做数据集 + 全局，
@@ -853,7 +1017,8 @@ function restoreCode(snapshot, stataString, options = {}) {
       return REFUSED_RESTORE_CODE;
     }
   }
-  const lines = [...globalLines.preflight, ready.kind === "data"
+  const lines = [...globalLines.preflight,
+    ...activePreflight(active, paths, q, datasetOnly), ready.kind === "data"
     ? `use "${q(snapshot.path)}", clear`
     : "clear"];
   // No variables but N observations: the saved file only holds a placeholder
@@ -868,7 +1033,7 @@ function restoreCode(snapshot, stataString, options = {}) {
     lines.push("discard");
   }
   lines.push("local __codex_restore_rc = 0");
-  lines.push(...globalLines.restore);
+  // estimates use clears estimates_use_cleanup. Restore globals after the final load.
   // An interrupted unnamed graph can leave a non-graph top-level `.Graph`
   // object behind. Remove it only when the checkpoint proves it did not exist
   // before the payload; a preexisting user object must remain untouched.
@@ -887,6 +1052,14 @@ function restoreCode(snapshot, stataString, options = {}) {
       lines.push(
         `capture quietly estimates use "${q(file)}"`,
         "local __codex_step_rc = _rc",
+        // A .ster retains user provenance, even though it does not store the mask.
+        'mata: st_local("__wb_user_mask", strofreal(st_global("e(_estimates_sample)")=="user"))',
+        // Recover the saved sample before estimates store replaces the _est_ column.
+        `capture confirm byte variable _est_${name}, exact`,
+        "local __wb_had_mask = (_rc == 0)",
+        `if \`__codex_step_rc' == 0 & \`__wb_had_mask' capture quietly estimates esample: if _est_${name} == 1, replace`,
+        "if `__codex_step_rc' == 0 & `__wb_had_mask' local __codex_step_rc = _rc",
+        `if \`__codex_step_rc' == 0 & \`__wb_had_mask' & !\`__wb_user_mask' mata: st_global("e(_estimates_sample)", "")`,
         // Keep the original use error, or the store error when use succeeded.
         // Independent lines also survive the visible selection transport's
         // Stata block replay (which lost closing braces in R16J113).
@@ -923,6 +1096,8 @@ function restoreCode(snapshot, stataString, options = {}) {
   }
   lines.push(
     "if `__codex_restore_rc' != 0 exit `__codex_restore_rc'",
+    ...(datasetOnly ? [] : activeRestore(active, paths, q)),
+    ...globalLines.restore,
     'display as text "___CODEX_CHECKPOINT_RESTORED___"',
     ""
   );
@@ -968,6 +1143,7 @@ function restorePlan(code, payloadAdmitted) {
 function restoreDowngradeSummary(snapshot) {
   if (!snapshot?.path) return null;
   const paths = checkpointPaths(snapshot);
+  const active = activeRecord(snapshot);
   let estimates = 0;
   let graphs = 0;
   try {
@@ -978,7 +1154,9 @@ function restoreDowngradeSummary(snapshot) {
   } catch { /* 同上 */ }
   return {
     mode: "dataset-only",
-    skippedEstimates: estimates,
+    activeEstimateSkipped: !!active?.cmd || snapshot.activePresent === true,
+    activeRecordMissing: !active,
+    skippedEstimates: estimates + (active?.cmd && !active.name ? 1 : 0),
     skippedGraphs: graphs,
     datasetRestored: true,
     globalsRestored: fs.existsSync(paths.globalsPath),
@@ -1062,8 +1240,10 @@ function softStopReadiness(restore, hardReset) {
       const graphsLost = Number.isFinite(skippedGraphs) && skippedGraphs > 0
         ? skippedGraphs
         : 0;
-      if (estimatesLost > 0 || graphsLost > 0) {
-        const detail = `dataset/globals restored, but ${estimatesLost} estimates and ${graphsLost} graphs were not restored`;
+      const activeLost = degraded?.activeEstimateSkipped === true || degraded?.activeRecordMissing === true;
+      if (estimatesLost > 0 || graphsLost > 0 || activeLost) {
+        const detail = `dataset/globals restored, but ${estimatesLost} estimates and ${graphsLost} graphs were not restored` +
+          (activeLost ? ". Active estimate state was not recovered." : "");
         return {
           ready: false,
           readinessState: "stale",
@@ -1073,6 +1253,7 @@ function softStopReadiness(restore, hardReset) {
           continuityLost: {
             reason: "soft-stop-degraded-recovery",
             detail,
+            ...(activeLost ? { activeEstimateSkipped: true } : {}),
             skippedEstimates: estimatesLost,
             skippedGraphs: graphsLost,
             datasetRestored: degraded.datasetRestored === true,
@@ -1170,7 +1351,8 @@ const RESTORE_BYTES_SLACK = 1.5;
 function artifactRestoreTimeoutMs(snapshot, platform = process.platform) {
   const estimateCount = Number(snapshot && snapshot.estimateCount);
   const graphCount = Number(snapshot && snapshot.graphCount);
-  const estimates = Number.isFinite(estimateCount) && estimateCount > 0 ? estimateCount : 0;
+  const estimates = (Number.isFinite(estimateCount) && estimateCount > 0 ? estimateCount : 0) +
+    (snapshot?.activePresent ? 1 : 0);
   const graphs = Number.isFinite(graphCount) && graphCount > 0 ? graphCount : 0;
   if (platform === "win32") {
     return Math.min(WIN32_RESTORE_CEILING_MS,
@@ -1180,7 +1362,7 @@ function artifactRestoreTimeoutMs(snapshot, platform = process.platform) {
 }
 
 function byteRestoreTimeoutMs(snapshot) {
-  const bytes = Number(snapshot && snapshot.bytes);
+  const bytes = Number(snapshot?.bytes || 0) + Number(snapshot?.activeBytes || 0);
   if (!Number.isFinite(bytes) || bytes <= 0) return 0;
   return Math.ceil(bytes / CHECKPOINT_WRITE_BYTES_PER_SECOND * 1000 * RESTORE_BYTES_SLACK);
 }
@@ -1293,6 +1475,8 @@ function publicSummary(snapshot) {
     stateError: snapshot.stateError || null,
     globalCount: Number(snapshot.globalCount || 0),
     estimateCount: Number(snapshot.estimateCount || 0),
+    activePresent: snapshot.activePresent === true,
+    activeBytes: Number(snapshot.activeBytes || 0),
     graphCount: Number(snapshot.graphCount || 0),
     defaultGraphObjectPreexisting: snapshot.defaultGraphObjectPreexisting === true
       ? true
@@ -1313,6 +1497,7 @@ function publicSummary(snapshot) {
 
 module.exports = {
   STATA_NAME,
+  activeRecord,
   atomicCheckpointCode,
   beginAtomic,
   checkpointCode,

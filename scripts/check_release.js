@@ -20,6 +20,7 @@ const commands = ["node scripts/audit_candidate_readonly.js", "node --check scri
   "node scripts/test_cold_cancel_noop.js",
   "node scripts/test_disk_admission_core.js",
   "node scripts/test_disk_admission_runtime.js",
+  "node --test scripts/test_active_estimate.js",
   "node scripts/test_recovery_limit_extension.js",
   "node scripts/test_disk_admission_patch.js",
   "node scripts/test_visible_log_projection.js",

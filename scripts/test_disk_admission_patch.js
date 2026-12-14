@@ -176,6 +176,31 @@ t("B.2 schema_validation of the scope check: an undeclared name is reported", ()
   const misses = unresolved(broken, patch.PAIRS.map(([, after]) => span(broken, after.replace("__p.userAction", "__pq.userAction"))));
   assert.ok(misses.some((m) => m.startsWith("__pq@")), JSON.stringify(misses));
 });
+t("B.3 bridge disk admission route trusts only guard-confirmed recovery-smoke decisions", () => {
+  const snippet = patch.PAIRS[0][1].slice(patch.PAIRS[0][0].length);
+  const runRoute = (decision, pKind = "recovery-smoke") => {
+    let captured = null;
+    const ctx = {
+      require: (id) => {
+        assert.equal(id, "../scripts/disk_admission_core");
+        return { admit: (opts) => { captured = opts; return opts; } };
+      },
+      __p: { kind: pKind, userAction: null },
+      __runId: "codex_1",
+      __run: "run_1",
+      __codexWindowTempDir: "/tmp",
+      __codexLastAcquireDecision: decision,
+    };
+    ctx.globalThis = ctx;
+    vm.runInNewContext(snippet, ctx);
+    return captured.route;
+  };
+  assert.equal(runRoute({ ok: true, runId: "codex_1", kind: "normal" }, "recovery-smoke"), "agent");
+  assert.equal(runRoute({ ok: false, runId: "codex_1", kind: "recovery-smoke" }, "recovery-smoke"), "agent");
+  assert.equal(runRoute({ ok: true, runId: "other_run", kind: "recovery-smoke" }, "recovery-smoke"), "agent");
+  assert.equal(runRoute({ ok: true, runId: "codex_1", kind: "recovery-smoke" }, "normal"), "internal");
+  assert.equal(runRoute({ ok: true, runId: "run_1", kind: "recovery-smoke" }, "normal"), "internal");
+});
 
 console.log("[C] Stop on a skipped checkpoint");
 const checkpointCore = require("./stop_checkpoint_core");

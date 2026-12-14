@@ -224,7 +224,8 @@ async function guardStage(stage, work, opts) {
   state.cancelLevels = Array.isArray(egState.cancelLevels) ? egState.cancelLevels : null;
   state.cancelHitLevel = egState.cancelHitLevel || null;
   state.cancelConfirmed = !!egState.cancelConfirmed;
-  state.httpStatus = httpStatusFor(state);
+  // A completed pre-run stage has no failure status. The request is still in progress.
+  state.httpStatus = eg.ok ? null : httpStatusFor(state);
 
   return { ok: eg.ok, timedOut: state.timedOut, result: result,
            stage: stage, state: state,

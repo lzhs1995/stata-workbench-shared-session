@@ -323,6 +323,7 @@ module.exports = {
   peakBytes,
   publicDecision,
   refusalEnvelope,
+  refusalError,
   release,
   reservationDir,
   reserve,

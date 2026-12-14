@@ -73,6 +73,7 @@ function fixture(name, { truncated }) {
   fs.writeFileSync(st.estimatesPath, "t8_adv01\n");
   fs.writeFileSync(path.join(st.stateDir, "estimate_t8_adv01.ster"), "x");
   fs.writeFileSync(st.defaultGraphObjectPath, "1\n");
+  fs.writeFileSync(st.activePath, `active-v1\t${snap.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
   fs.writeFileSync(st.currentGraphPath, "\n");
   fs.writeFileSync(path.join(st.stateDir, "graph_t8_mega_59.gph"), "x");
   fs.writeFileSync(st.graphsPath, truncated ? "t8_mega_59\nt8_mega_" : "t8_mega_59\n");

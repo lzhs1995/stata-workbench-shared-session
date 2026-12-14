@@ -59,6 +59,7 @@ function writeSnapshot(snap) {
 function writeState(snap) {
   for (const f of ["globals.b64.tsv", "estimates.txt", "graphs.txt"]) fs.writeFileSync(path.join(snap.stateDir, f), "");
   fs.writeFileSync(path.join(snap.stateDir, "default_graph_object.txt"), "0");
+  fs.writeFileSync(snap.activePath, `active-v1\t${snap.checkpointNonce}\tnone\tZGVmYXVsdA==\t0\t\t\n`);
 }
 // 假 Stata：每个场景决定 checkpoint 派发怎样结束；stop() 等价于 soft Stop 推进栅栏。
 const SCENARIOS = {

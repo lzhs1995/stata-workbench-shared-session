@@ -36,6 +36,18 @@ for (const tail of ["JA.appendFileSync(__codexPreparedHumanFileRun.tempDoFile", 
 // small-log render and final-result render. Preserve callback/receipt payloads.
 pairs.push(['I.postMessage(A)}}static _flushPendingMessages()', 'I.postMessage(' + core + '.displayMessage(A))' + MARKER + '}}static _flushPendingMessages()']);
 pairs.push(['let C=await g._logProvider(I,Q,B),E=C?.data||"";', 'let C=await ' + core + '.displayPage(g._logProvider.bind(g),A,I,Q,B),E=C?.data||"";']);
+pairs.push(['r=Hag(n),a=JSON.stringify(B).replace(/</g,"\\\\u003c")', 'r=Hag(n),a=JSON.stringify(B.map(__e=>' + core + '.projectEntry(__e))).replace(/</g,"\\\\u003c")']);
+
+// Stream full per-run logs from byte 0 so bound control sequences and duplicate
+// markers beyond 64 KB are verified consistently across polling and release.
+pairs.push(
+  ['try{if(__logPath&&JA.existsSync(__logPath)){let __stat=JA.statSync(__logPath),__length=Math.min(__stat.size,65536),__start=Math.max(0,__stat.size-__length),__buffer=Buffer.alloc(__length),__fd=JA.openSync(__logPath,"r");try{if(__length)JA.readSync(__fd,__buffer,0,__length,__start)}finally{JA.closeSync(__fd)}__inspection=__codexExecution.inspectLogText(__buffer.toString("utf8"),__life.runId)}}catch{}',
+   'try{if(__logPath&&JA.existsSync(__logPath))__inspection=__codexExecution.inspectLogFile(__logPath,__life.runId)}catch{}']
+);
+pairs.push(
+  ['const __inspection=globalThis.__codexExecutionAdapter.inspectLogText(text,runId);',
+   'const __inspection=perRunDiskEvidence&&state.logPath?globalThis.__codexExecutionAdapter.inspectLogFile(state.logPath,runId):globalThis.__codexExecutionAdapter.inspectLogText(text,runId);if(perRunDiskEvidence&&__inspection.finalizerEvidenceInvalid){const __l=globalThis.__codexExecutionAdapter.ensureLifecycle(globalThis.__codexBridgeState||{});if(globalThis.__codexExecutionAdapter.ownsLifecycle(__l,runId)&&!__l.releasedAt){__l.perRunCompletionMarkerVerified=false;__l.completionMarkerVerified=false;}}']
+);
 
 // Check the final log again at release: an early watchdog sample can precede
 // a second marker, a truncated file, or the final log-path binding.
@@ -50,7 +62,7 @@ function transform(source, reverse, options) {
     if (source.split(anchor).length !== 2) throw new Error("missing or ambiguous projection anchor: " + anchor.slice(0, 90));
   }
   if (applied === reverse) {
-    for (const [before, after] of pairs) source = source.replace(reverse ? after : before, () => reverse ? before : after);
+    for (const [before, after] of (reverse ? [...pairs].reverse() : pairs)) source = source.replace(reverse ? after : before, () => reverse ? before : after);
   }
   return options.finalize === false ? source : fingerprint.finalize(source).text;
 }

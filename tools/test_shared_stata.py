@@ -494,6 +494,32 @@ class SharedClientTests(unittest.TestCase):
             self.assertIsNone(client.prerun_refusal(504, unsure), "not an explicit pre-dispatch refusal")
         self.assertIsNone(client.prerun_refusal(200, envelope))
 
+    def test_backend_start_refusal_has_consistent_bridge_proof(self):
+        for suffix, status in [("FAILED", 500), ("CANCELLED", 500), ("TIMEOUT", 504)]:
+            reason = "PRE_RUN_BACKEND_START_" + suffix
+            guard = dict(ok=False, status=status, reasonCode=reason, error=reason, preRunStage="backend-start",
+                         sourceMode="visible-bridge", runId="run_start", payloadDispatched=False,
+                         recoveryRequired=False, message="SESSION_LIMIT")
+            envelope = dict(guard, preRunFailure=guard.copy())
+            for body in (envelope, {"_httperror": json.dumps(envelope)}):
+                with tempfile.TemporaryDirectory() as directory:
+                    post = Mock(return_value=(status, body))
+                    result = client.execute_once(SimpleNamespace(w=SimpleNamespace(http_post=post)), {"code": "display 1"},
+                        Path(directory) / "receipt", observe=Mock(side_effect=[self.cold(), self.cold()]))
+                    self.assertEqual(result["verdict"], "REFUSED_NOT_DISPATCHED")
+                    self.assertEqual(result["refusal"]["reasonCode"], reason)
+                    self.assertFalse(result["refusal"]["retryable"])
+                    self.assertEqual((post.call_count, result["retryCount"]), (1, 0))
+            for change in [dict(ok=True), dict(status=501), dict(preRunStage="backend-warmup"),
+                           dict(sourceMode="manual"), dict(payloadDispatched=True), dict(payloadDispatched=0),
+                           dict(recoveryRequired=True), dict(runId="different"), dict(runId=""),
+                           dict(error="SESSION_LIMIT"), dict(retryable=True)]:
+                self.assertIsNone(client.prerun_refusal(status, dict(envelope, **change)))
+                self.assertIsNone(client.prerun_refusal(status, dict(envelope, preRunFailure=dict(guard, **change))))
+            self.assertIsNone(client.prerun_refusal(status, guard))
+            self.assertIsNone(client.prerun_refusal(503, envelope))
+            self.assertIsNone(client.prerun_refusal(status, {"_httperror": json.dumps(envelope), "ok": True}))
+
     def test_low_disk_refusal_is_reported_not_retried(self):
         # v0.2.2 D0: the extension's 507 envelope (disk_admission_core.refusalEnvelope).
         envelope = {"ok": False, "status": 507, "error": "REFUSED_NOT_DISPATCHED", "reasonCode": "low-disk-no-checkpoint",

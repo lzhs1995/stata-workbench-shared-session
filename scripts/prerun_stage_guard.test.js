@@ -91,6 +91,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(r.state.recoveryRequired, false);
   });
 
+  for (const stage of [G.STAGE_SNAPSHOT, G.STAGE_ENRICH]) {
+    await t("3.4 " + stage + " 完成时不记录 HTTP 失败码", async () => {
+      const state = G.createStageState(stage, {});
+      const r = await G.guardStage(stage, async () => "ready", { state });
+      assert.strictEqual(r.ok, true);
+      assert.strictEqual(r.result, G.RESULT.COMPLETED);
+      assert.strictEqual(r.status, null);
+      assert.strictEqual(state.httpStatus, null);
+      const summary = JSON.parse(JSON.stringify(G.publicStageSummary(state)));
+      assert.strictEqual(summary.httpStatus, null);
+      assert.strictEqual(summary.payloadDispatched, false);
+    });
+  }
+
   console.log("\n[4] 两阶段默认上限独立");
   await t("4.1 默认值 60s / 120s（codex 指定）", () => {
     assert.strictEqual(G.SNAPSHOT_TIMEOUT_MS, 60000);
@@ -144,6 +158,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(body.drainSettled, false);
     assert.strictEqual(body.status, 503, "drain 无法收敛=桥需 reopen，应 503 而非 504");
     assert.strictEqual(r.status, 503, "顶层 status 也应 503");
+    assert.strictEqual(G.publicStageSummary(r.state).httpStatus, 503);
   });
   await t("6.3 干净超时(cancel+drain 成功) → 504（与 503 分野）", async () => {
     let resolveWork;
@@ -155,6 +170,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(r.timedOut, true);
     assert.strictEqual(r.state.recoveryRequired, false, "干净收敛不需恢复");
     assert.strictEqual(G.timeoutResponse(r.stage, r.state).status, 504, "干净超时应 504");
+    assert.strictEqual(r.status, 504);
+    assert.strictEqual(G.publicStageSummary(r.state).httpStatus, 504);
   });
   await t("6.4 readiness promise 超时仍排空 underlying transport", async () => {
     let resolveTransport;
@@ -382,6 +399,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(G.httpStatusFor(rj.state), 500, "rejection 应 500");
     assert.strictEqual(sy.status, 500);
     assert.strictEqual(rj.status, 500);
+    assert.strictEqual(G.publicStageSummary(sy.state).httpStatus, 500);
+    assert.strictEqual(G.publicStageSummary(rj.state).httpStatus, 500);
   });
   await t("11.4 failureResponse 与 timeoutResponse 同源裁 status", async () => {
     const r = await G.guardStage(G.STAGE_SNAPSHOT, never, { timeoutMs: 40, drainMs: 30 });

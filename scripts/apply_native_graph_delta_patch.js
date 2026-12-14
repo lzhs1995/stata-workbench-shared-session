@@ -13,6 +13,7 @@ const path = require("node:path");
 const fingerprint = require("./finalize_bundle_identity");
 const MARKER = "/* Workbench 0.2.2 A1: one silent graph baseline and post-run delta export for every source */";
 const SHELL = 'require("../scripts/stata_probe_shell_core")';
+const DELTA = 'require("../scripts/graph_delta_core")';
 const lines = (...items) => items.join("\n");
 
 // Run Selection, the visible bridge and the Run File fallback no longer
@@ -61,7 +62,7 @@ const RUNFILE_EXPORT_BEFORE = lines(
 );
 const RUNFILE_EXPORT_AFTER = lines(
   "    const runFileCode = 'do \"' + __codexStataString(__codexHumanFileRunPath) + '\"';",
-  GRAPH_COMMAND_COUNT,
+  `    const graphCommandCount = ${DELTA}.analyzeGraphCode(__codexRunFileSourceText).graphCommandCount;`,
   "    const prepared = {",
   "      runId,",
   '      source: "human-file",',
@@ -139,7 +140,32 @@ const EXPORT_BEFORE = "()=>zg.runSelection(exportCode, {";
 const EXPORT_AFTER = "()=>zg.runSelection(" + SHELL + ".probeShell(exportCode), {";
 
 // Same-second redraws and the current graph (graph_delta_core.js).
-const DELTA = 'require("../scripts/graph_delta_core")';
+const SHOULD_INCLUDE_BEFORE = lines(
+  "function __codexShouldIncludeGraphs(code) {",
+  "  try {",
+  '    const text = String(code || "");',
+  "    if (!text.trim()) return false;",
+  "    const stripped = text",
+  '      .replace(/\\/\\*[\\s\\S]*?\\*\\//g, "")',
+  "      .split(/\\r?\\n/)",
+  '      .map((line) => line.replace(/\\/\\/.*$/, "").trim())',
+  '      .filter((line) => line && !line.startsWith("*"))',
+  '      .join("\\n");',
+  "    if (!stripped.trim()) return false;",
+  "    if (/^\\s*(do|run)\\s+[\"`']?[^\"\\r\\n]+/im.test(stripped)) return true;",
+  "    if (/^\\s*(twoway|scatter|line|connected|area|histogram|kdensity|coefplot)\\b/im.test(stripped)) return true;",
+  "    if (/^\\s*graph\\s+(twoway|combine|bar|box|dot|matrix|pie|hbar|heatmap)\\b/im.test(stripped)) return true;",
+  "    return false;",
+  "  } catch {",
+  "    return true;",
+  "  }",
+  "}",
+);
+const SHOULD_INCLUDE_AFTER = lines(
+  "function __codexShouldIncludeGraphs(code) {",
+  `  return ${DELTA}.analyzeGraphCode(code).includeGraphs;`,
+  "}",
+);
 const GI_WRITE = String.raw`    "        file write ` + "`__codex_gi_fh'" + String.raw` \"` + "`__codex_gi_i'" + String.raw`\" _tab \"` + "`__codex_gi_name'" + String.raw`\" _tab \"` + "`__codex_gi_sig'" + String.raw`\" _n",`;
 const CLOCK_BEFORE = lines(GI_WRITE, '    "    }",', '    "}",', '    "local __codex_gi_rc = _rc",');
 const CLOCK_AFTER = lines(GI_WRITE, '    "    }",', "    " + DELTA + '.clockLine("__codex_gi_fh"),', '    "}",', '    "local __codex_gi_rc = _rc",');
@@ -213,6 +239,7 @@ const PAIRS = [
   [EXPORT_LINES_BEFORE, EXPORT_LINES_AFTER],
   [ARTIFACT_BEFORE, ARTIFACT_AFTER],
   [MARK_BEFORE, MARK_AFTER],
+  [SHOULD_INCLUDE_BEFORE, SHOULD_INCLUDE_AFTER],
 ];
 
 function unique(source, text) {

@@ -2,6 +2,8 @@
 
 const fs = require("fs");
 const path = require("path");
+const { StringDecoder } = require("string_decoder");
+const projection = require("./visible_log_projection");
 
 const LIFECYCLE_VERSION = "rc7.27";
 
@@ -247,19 +249,29 @@ function lineIsCompletion(line, runId) {
   return value === marker;
 }
 
-function inspectLogText(text, runId) {
-  const lines = String(text || "").split(/\r?\n/);
-  let completionMarkerVerified = false;
+function createLogInspector(runId, options = {}) {
+  const rid = runId == null ? "" : String(runId);
+  const projState = /^[A-Za-z0-9_.-]+$/.test(rid)
+    ? projection.newState(rid, options && options.source)
+    : null;
+  let sawBoundControl = false;
   let endOfDoFile = false;
   let rc = null;
   let noVariablesDefined = false;
-  const returnPrefix = runId ? "___CODEX_RUN_RC_" + String(runId) + "___=" : null;
+  const returnPrefix = rid ? "___CODEX_RUN_RC_" + rid + "___=" : null;
   const returnRecords = [];
   const completionLines = [];
+  const boundCompletions = [];
   let lineIndex = 0;
-  for (const raw of lines) {
-    if (lineIsCompletion(raw, runId)) {
-      completionMarkerVerified = true;
+  let pending = "";
+
+  const onLine = (raw) => {
+    if (projState) {
+      const before = projState.evidence;
+      if (projection.consume(raw, projState)) sawBoundControl = true;
+      if (projState.evidence > before) boundCompletions.push(lineIndex);
+    }
+    if (lineIsCompletion(raw, rid)) {
       completionLines.push(lineIndex);
     }
     const line = stripSmclPrefix(raw);
@@ -273,19 +285,91 @@ function inspectLogText(text, runId) {
     const match = line.match(/^r\((\d+)\);$/i);
     if (match) rc = Number(match[1]);
     lineIndex += 1;
+  };
+
+  const feed = (chunk) => {
+    if (!chunk) return;
+    pending += String(chunk);
+    let start = 0;
+    let nl = pending.indexOf("\n", start);
+    while (nl !== -1) {
+      let raw = pending.slice(start, nl);
+      if (raw.endsWith("\r")) raw = raw.slice(0, -1);
+      onLine(raw);
+      start = nl + 1;
+      nl = pending.indexOf("\n", start);
+    }
+    pending = start > 0 ? pending.slice(start) : pending;
+  };
+
+  const finish = () => {
+    if (pending.length > 0) {
+      let raw = pending;
+      if (raw.endsWith("\r")) raw = raw.slice(0, -1);
+      onLine(raw);
+      pending = "";
+    }
+    const useBound = Boolean(
+      (options && options.requireBoundControl)
+      || sawBoundControl
+      || (projState && projection.hasBoundCompletion(rid))
+    );
+    const activeCompletions = useBound ? boundCompletions : completionLines;
+    // A captured inner error may be intentional. The finalizer records the actual
+    // do-file return before its exact completion marker. Never infer rc=0 from a
+    // marker while discarding that return, or accept duplicate/misordered records.
+    const finalizerReturnCodeVerified = returnRecords.length === 1
+      && returnRecords[0].rc !== null
+      && activeCompletions.length === 1
+      && returnRecords[0].index < activeCompletions[0];
+    const finalizerEvidenceInvalid = activeCompletions.length > 1
+      || (returnRecords.length > 0 && !finalizerReturnCodeVerified);
+    let resolvedRc = rc;
+    if (finalizerReturnCodeVerified) resolvedRc = returnRecords[0].rc;
+    const completionMarkerVerified = activeCompletions.length === 1 && !finalizerEvidenceInvalid;
+    return {
+      completionMarkerVerified,
+      endOfDoFile,
+      rc: resolvedRc,
+      noVariablesDefined,
+      finalizerReturnCodeVerified,
+      finalizerEvidenceInvalid,
+    };
+  };
+
+  return { feed, finish };
+}
+
+function inspectLogText(text, runId, options = {}) {
+  const inspector = createLogInspector(runId, options);
+  inspector.feed(String(text || ""));
+  return inspector.finish();
+}
+
+function inspectLogFile(filePath, runId, options = {}) {
+  const inspector = createLogInspector(runId, options);
+  const chunkBytes = Number.isFinite(options && options.chunkBytes)
+    ? Math.max(1024, Math.trunc(Number(options.chunkBytes)))
+    : 65536;
+  const fd = fs.openSync(filePath, "r");
+  const decoder = new StringDecoder("utf8");
+  try {
+    const size = fs.fstatSync(fd).size;
+    const buffer = Buffer.alloc(Math.min(chunkBytes, Math.max(1, size)));
+    let offset = 0;
+    while (offset < size) {
+      const toRead = Math.min(buffer.length, size - offset);
+      const bytesRead = fs.readSync(fd, buffer, 0, toRead, offset);
+      if (bytesRead <= 0) break;
+      offset += bytesRead;
+      inspector.feed(decoder.write(buffer.subarray(0, bytesRead)));
+    }
+    const rem = decoder.end();
+    if (rem) inspector.feed(rem);
+  } finally {
+    fs.closeSync(fd);
   }
-  // A captured inner error may be intentional. The finalizer records the actual
-  // do-file return before its exact completion marker. Never infer rc=0 from a
-  // marker while discarding that return, or accept duplicate/misordered records.
-  const finalizerReturnCodeVerified = returnRecords.length === 1
-    && returnRecords[0].rc !== null
-    && completionLines.length === 1
-    && returnRecords[0].index < completionLines[0];
-  const finalizerEvidenceInvalid = completionLines.length > 1 || (returnRecords.length > 0 && !finalizerReturnCodeVerified);
-  if (finalizerReturnCodeVerified) rc = returnRecords[0].rc;
-  if (finalizerEvidenceInvalid) completionMarkerVerified = false;
-  return { completionMarkerVerified, endOfDoFile, rc, noVariablesDefined,
-    finalizerReturnCodeVerified, finalizerEvidenceInvalid };
+  return inspector.finish();
 }
 
 function transportSettlementDecision(result = {}, lifecycle = {}) {
@@ -371,17 +455,9 @@ function findRunLog(input = {}) {
     candidates.sort((left, right) => right.mtimeMs - left.mtimeMs || right.size - left.size);
     for (const candidate of candidates) {
       try {
-        const length = Math.min(candidate.size, maxBytes);
-        const buffer = Buffer.alloc(length);
-        const fd = fs.openSync(candidate.logPath, "r");
-        try {
-          if (length > 0) {
-            fs.readSync(fd, buffer, 0, length, Math.max(0, candidate.size - length));
-          }
-        } finally {
-          fs.closeSync(fd);
-        }
-        const inspection = inspectLogText(buffer.toString("utf8"), runId);
+        const inspection = inspectLogFile(candidate.logPath, runId, {
+          requireBoundControl: input.requireBoundControl,
+        });
         if (inspection.completionMarkerVerified) {
           return {
             ...candidate,
@@ -402,9 +478,11 @@ module.exports = {
   adoptRunId,
   beginRun,
   completionMarker,
+  createLogInspector,
   ensureLifecycle,
   findRunLog,
   finishRun,
+  inspectLogFile,
   inspectLogText,
   lineIsCompletion,
   publicLifecycle,

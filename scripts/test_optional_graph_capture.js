@@ -25,6 +25,7 @@ test('strict configuration and conservatively accepted commands', t => {
     'scatter a b ///','do x.do','program define mine','clear all','adopath reset','python: run()', '#delimit ;', 'foreach i in 1 2 {', '/* multi','input x','display "multi', 'capture program drop __wb_gsnap']) assert.deepEqual(opt.slots(sample+unsafe),[],unsafe);
   assert.deepEqual(opt.slots('scatter x y'), []);
   assert.deepEqual(opt.slots(sample), [1,2]);
+  assert.deepEqual(opt.slots('sysuse auto, clear\nquietly scatter price mpg\nnoi line weight length\nquietly regress price mpg\ncapture summarize price\nhistogram price\n'), [1,2]);
 });
 
 test('one source-bound line per captured graph, private files, native fallback and complete artifacts only', t => {
@@ -42,6 +43,7 @@ test('one source-bound line per captured graph, private files, native fallback a
     assert.equal(body.split('\n').filter(line => !added.includes(line)).join('\n'), sample);
     assert.equal(fs.readFileSync(file,'utf8'), sample);
     const ado = fs.readFileSync(plan.ado,'utf8'), setup = opt.setup(plan);
+    assert.ok(ado.indexOf('local __wb_rc0 = _rc') > 0 && ado.indexOf('local __wb_rc0 = _rc') < ado.indexOf('c(trace)') && ado.indexOf('local __wb_rc0 = _rc') < ado.indexOf('version 17'));
     assert.match(ado,/capture error `__wb_rc0'\n    if .* set trace on/);
     assert.ok(ado.indexOf('_return hold') < ado.indexOf('graph export') && ado.indexOf('_return restore') > ado.indexOf('graph export'));
     assert.ok(setup.includes(': properties __wb_gsnap') && setup.includes(plan.owner) && setup.includes(plan.ado.replace(/\\/g,'/')));

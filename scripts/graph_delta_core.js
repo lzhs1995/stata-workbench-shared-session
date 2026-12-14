@@ -15,6 +15,110 @@
 // deterministic, t4) and displays it again last.
 
 const CLOCK = "#clock";
+const GRAPH_COMMAND_RE = /^(?:twoway|scatter|line|connected|area|histogram|kdensity|coefplot|graph\s+(?:twoway|combine|bar|box|dot|matrix|pie|hbar|heatmap))\b/i;
+const NESTED_EXEC_RE = /^(?:do|run|include)\s+["`']?[^"\r\n;]+/i;
+const DYNAMIC_FLOW_RE = /^(?:foreach\b|forv(?:alues)?\b|while\b|program\b|if\b|else\b)/i;
+
+function stripStataPrefixes(statement) {
+  let cur = String(statement || "").trim();
+  while (cur) {
+    const next = cur
+      .replace(/^\{\s*/, "")
+      .replace(/^(?:qui(?:etly)?|noi(?:sily)?|cap(?:ture)?)\s*(?::\s*|\s+)/i, "")
+      .replace(/^version\s+[^:\r\n]+:\s*/i, "")
+      .replace(/^by(?:sort)?\s+[^:\r\n]+:\s*/i, "")
+      .replace(/^frame\s+[A-Za-z_]\w*\s*:\s*/i, "")
+      .trim();
+    if (next === cur) break;
+    cur = next;
+  }
+  return cur;
+}
+
+// Keep only the command text needed for graph detection. Delimiters and comment
+// markers inside simple or nested compound quotes are data. A placeholder keeps
+// quoted arguments (e.g. do "child.do") visible to the nested-command check.
+function graphStatements(text) {
+  const statements = [];
+  let semicolon = false, pending = "", line = "";
+  let block = 0, compound = 0, quoted = false;
+  for (const raw of text.split(/\r\n?|\n/)) {
+    let continued = false;
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i], next = raw[i + 1];
+      if (block) {
+        if (c === "/" && next === "*") { block++; i++; }
+        else if (c === "*" && next === "/") { block--; i++; }
+      } else if (compound) {
+        if (c === "`" && next === '"') { compound++; i++; }
+        else if (c === '"' && next === "'") { compound--; i++; }
+      } else if (quoted) {
+        if (c === '"') quoted = false;
+      } else if (c === "`" && next === '"') {
+        line += "_"; compound++; i++;
+      } else if (c === '"') {
+        line += "_"; quoted = true;
+      } else if (c === "/" && next === "*") {
+        block++; i++;
+      } else if (c === "/" && next === "/" && (!i || /\s/.test(raw[i - 1]))) {
+        continued = raw[i + 2] === "/";
+        break;
+      } else if (c === "*" && !line.trim() && !pending) {
+        if (!semicolon) break;
+        const end = raw.indexOf(";", i);
+        if (end < 0) break;
+        i = end;
+      } else {
+        line += c;
+      }
+    }
+    if (continued || block || compound || quoted) { line += " "; continue; }
+    const clean = line.trim();
+    line = "";
+    if (!clean) continue;
+    const directive = clean.match(/^#(d\w*)\s+(;|cr)$/i);
+    if (directive && "delimit".startsWith(directive[1].toLowerCase())) {
+      if (pending) return null;
+      semicolon = directive[2] === ";";
+    } else if (semicolon) {
+      const parts = clean.split(";");
+      const tail = parts.pop();
+      for (const part of parts) {
+        const statement = (pending + part).trim();
+        if (statement) statements.push(statement);
+        pending = "";
+      }
+      if (tail.trim()) pending += tail + " ";
+    } else {
+      statements.push(clean);
+    }
+  }
+  // Avoid declaring zero graphs when a selection cuts through a literal or a command.
+  return block || compound || quoted || line.trim() || pending ? null : statements;
+}
+
+function analyzeGraphCode(code) {
+  try {
+    const statements = graphStatements(String(code || ""));
+    if (!statements) return { includeGraphs: true, graphCommandCount: undefined };
+
+    let count = 0;
+    let unknown = false;
+    for (const stmt of statements) {
+      const core = stripStataPrefixes(stmt).replace(/\}+\s*$/, "").trim();
+      if (!core || core.startsWith("*")) continue;
+      if (NESTED_EXEC_RE.test(core) || DYNAMIC_FLOW_RE.test(core)) {
+        unknown = true;
+      } else if (GRAPH_COMMAND_RE.test(core)) {
+        count += 1;
+      }
+    }
+    if (unknown) return { includeGraphs: true, graphCommandCount: undefined };
+    return { includeGraphs: count > 0, graphCommandCount: count };
+  } catch {
+    return { includeGraphs: true, graphCommandCount: undefined };
+  }
+}
 
 function stataPath(dir) {
   const text = String(dir || "").replace(/\\/g, "/");
@@ -112,4 +216,4 @@ function exportLines(entries, dir, others) {
   return lines;
 }
 
-module.exports = { CLOCK, clockLine, parseInventory, changedGraphs, exportLines };
+module.exports = { CLOCK, analyzeGraphCode, clockLine, parseInventory, changedGraphs, exportLines };
