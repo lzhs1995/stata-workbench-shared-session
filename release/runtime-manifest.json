@@ -343,7 +343,7 @@
       "bytes": 4729
     },
     "tools/verified_workbench.py": {
-      "sha256": "d5c8a78f2f645bdd8b9cc06279bcaabe3dbe665d6b4b95441781852e44f17646",
+      "sha256": "59c1f3d6ac908bf0385972736d0cbcd56a73524463b93e1ee75e83bcb6c9d578",
       "bytes": 25858
     },
     "tools/workbench_platform.py": {
