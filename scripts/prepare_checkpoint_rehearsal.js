@@ -108,13 +108,17 @@ function renderRestore(planFile, directory) {
   requireValue(fs.realpathSync(paths.stateDir) === paths.stateDir, "Checkpoint state directory is linked");
   const ready = checkpoint.snapshotReadyRecord(snapshot);
   requireValue(ready, "Real snapshot.ready with the original nonce is required; no placeholder is generated");
-  const inputs = [fileRecord(snapshot.path, 512), fileRecord(paths.snapshotReadyPath, 1)];
+  const dataset = checkpoint.datasetRecord(snapshot);
+  requireValue(dataset, "Missing or invalid dataset identity record");
+  const inputs = [fileRecord(snapshot.path, 512), fileRecord(paths.snapshotReadyPath, 1), fileRecord(paths.datasetPath, 1)];
   for (const key of ["globalsPath", "estimatesPath", "graphsPath", "currentGraphPath", "defaultGraphObjectPath"]) {
     inputs.push(fileRecord(paths[key]));
   }
   const active = checkpoint.activeRecord(snapshot);
   requireValue(active, "Missing or invalid active estimate record");
   for (const file of active.files) inputs.push(fileRecord(file, 1));
+  snapshot.readyBinding = `${ready.nonce}\t${ready.kind}\t${ready.kind === "obs" ? String(ready.obs) : ""}`;
+  snapshot.datasetBinding = dataset.binding;
   snapshot.activeBinding = active.binding;
   const estimates = strictNames(paths.estimatesPath);
   const graphs = strictNames(paths.graphsPath);

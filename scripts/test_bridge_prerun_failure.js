@@ -99,6 +99,7 @@ async function run(mode, expected, options = {}) {
       if (mode !== "snapshot-timeout" && mode !== "drain-failed") {
         writePeak(snapshot);
         fs.writeFileSync(snapshot.path, datasetBytes);
+        fs.writeFileSync(paths.datasetPath, `dataset-v1\t${snapshot.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
         fs.writeFileSync(paths.snapshotReadyPath, `ready\t${snapshot.checkpointNonce}\tdata\n`);
         if (mode !== "incomplete") {
           for (const file of [paths.globalsPath, paths.estimatesPath, paths.graphsPath]) fs.writeFileSync(file, "");

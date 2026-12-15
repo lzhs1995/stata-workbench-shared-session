@@ -31,6 +31,7 @@ try {
   assert.throws(() => rehearsal.renderRestore(planFile, restoreOutput), /snapshot.ready/);
   fs.writeFileSync(ready, `ready\t${plan.snapshot.checkpointNonce}\tdata\n`);
   fs.writeFileSync(plan.snapshot.path, Buffer.alloc(1024));
+  fs.writeFileSync(path.join(state, "dataset.tsv"), `dataset-v1\t${plan.snapshot.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
   fs.writeFileSync(path.join(state, "globals.b64.tsv"), "x\teA==\n");
   fs.writeFileSync(path.join(state, "estimates.txt"), "saved\n");
   fs.writeFileSync(path.join(state, "graphs.txt"), "plot\n");
@@ -62,6 +63,7 @@ try {
   assert.strictEqual(report.nativeExecutionVerified, false);
   assert.strictEqual(report.completeSessionRestoreVerified, false);
   assert.ok(report.inputs.some((item) => item.path.endsWith("estimate_saved.ster")));
+  assert.ok(report.inputs.some((item) => item.path.endsWith("dataset.tsv")));
   assert.ok(report.inputs.some((item) => item.path.endsWith("active.tsv")));
   assert.ok(report.inputs.some((item) => item.path.endsWith("graph_plot.gph")));
   assert.throws(() => rehearsal.renderRestore(planFile, restoreOutput), /already exists/);

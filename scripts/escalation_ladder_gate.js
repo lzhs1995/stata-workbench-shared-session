@@ -216,6 +216,8 @@ t("B7 datasetOnly 真的少做事（不得只是改了个标志位）", () => {
   };
   const q = (v) => '"' + String(v) + '"';
   // The registry contains two models, neither active at capture time.
+  fs.writeFileSync(path.join(stateDir, "dataset.tsv"),
+    ["dataset-v1",checkpointNonce,Buffer.from("default").toString("base64"),"","","0"].join("\t")+"\n");
   fs.writeFileSync(path.join(stateDir, "active.tsv"),
     ["active-v1",checkpointNonce,"none",Buffer.from("default").toString("base64"),"74","",""].join("\t")+"\n");
   C.finalizeCheckpoint(snap,{success:true,rc:0});

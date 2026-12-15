@@ -15,19 +15,25 @@ const checkpoint = require("./stop_checkpoint_core");
 
 const CAPTURE_OPEN = /^(?:capture noisily(?: break)?|capture) \{$/;
 const IGNORE = [/^tempname /, /^_return /, /^capture _return /, /^capture frame drop /,
-  /^file (?:open|close) /, /^display /, /^exit /];
+  /^capture file close /, /^file close /, /^display /, /^exit /];
 
 function tokenStata(line) {
   // 去掉宏引用，留下可判断的形状；只认本测试需要的几种语句。
   return line.trim();
 }
 
-// 执行快照代码。live 是 {N,k}，返回 {rc, saved, ready}。
+// 执行快照代码。live 是 {N,k}，返回 {rc, saved, ready, dataset}。
 function runSnapshot(code, live, entryRc = "0") {
   const locals = { _rc: entryRc };
   let copy = null;
   let saved = null;
+  let openTarget = "";
   let ready = "";
+  let dataset = "";
+  const appendTarget = (text) => {
+    if (openTarget.endsWith("dataset.tsv")) dataset += text;
+    else ready += text;
+  };
   const stack = []; // {kind: "capture"|"if"|"plain", active, failed}
   const active = () => stack.every((s) => s.active && !s.failed);
   const expand = (text) => text.replace(/`([A-Za-z_][A-Za-z0-9_]*)'/g, (_, name) =>
@@ -68,16 +74,27 @@ function runSnapshot(code, live, entryRc = "0") {
       if (!cond(m[1])) continue;
       if (m[2].startsWith("exit ")) {
         const rc = Number(expand(m[2].slice(5)));
-        return { rc, saved, ready };
+        return { rc, saved, ready, dataset };
       }
-      ready += writeText(expand(m[2]));
+      appendTarget(writeText(expand(m[2])));
+      continue;
+    }
+    m = /^mata: st_local\("([^"]+)", base64encode\((.+)\)\)$/.exec(line);
+    if (m) {
+      const expr = m[2];
+      const rawVal = expr === "st_framecurrent()" ? "default"
+        : expr === 'st_global("c(filename)")' ? (live.filename || "")
+          : expr === 'st_global("c(filedate)")' ? (live.filedate || "") : null;
+      assert.notStrictEqual(rawVal, null, "unmodelled mata capture: " + line);
+      locals[m[1]] = Buffer.from(rawVal, "utf8").toString("base64");
       continue;
     }
     m = /^local (\S+) = (.+)$/.exec(line);
     if (m) {
       const value = m[2] === "_rc" ? locals._rc
-        : /^strtrim\(string\(c\(N\), "%20\.0f"\)\)$/.test(m[2]) ? String(live.N)
-          : /^\d+$/.test(m[2]) ? m[2] : null;
+        : m[2] === "(c(changed) != 0)" ? (live.changed ? "1" : "0")
+          : /^strtrim\(string\(c\(N\), "%20\.0f"\)\)$/.test(m[2]) ? String(live.N)
+            : /^\d+$/.test(m[2]) ? m[2] : null;
       assert.notStrictEqual(value, null, "unmodelled local: " + line);
       locals[m[1]] = value;
       continue;
@@ -106,12 +123,14 @@ function runSnapshot(code, live, entryRc = "0") {
       }
       continue;
     }
-    if (/^file write /.test(line)) { ready += writeText(expand(line)); continue; }
+    m = /^file open \S+ using "([^"]+)", /.exec(line);
+    if (m) { openTarget = m[1]; continue; }
+    if (/^file write /.test(line)) { appendTarget(writeText(expand(line))); continue; }
     if (IGNORE.some((re) => re.test(line))) continue;
     throw new Error("unmodelled snapshot statement: " + line);
   }
   assert.deepStrictEqual(stack, [], "unclosed block");
-  return { rc: 0, saved, ready, finalRc: locals._rc };
+  return { rc: 0, saved, ready, dataset, finalRc: locals._rc };
 }
 
 // Stata 的 file write：字符串、_tab、_n。
@@ -161,8 +180,11 @@ try {
     assert.strictEqual(result.finalRc, "111", `${c.name}: the next user run still sees the previous _rc`);
     assert.ok(result.saved && result.saved.k > 0, `${c.name}: a file with at least one variable is saved`);
     const paths = checkpoint.checkpointPaths(snapshot);
+    fs.writeFileSync(paths.datasetPath, result.dataset, "utf8");
     fs.writeFileSync(paths.snapshotReadyPath, result.ready, "utf8");
     fs.writeFileSync(snapshot.path, Buffer.alloc(1024, 7));
+    const ds = checkpoint.datasetRecord(snapshot);
+    assert.ok(ds, `${c.name}: dataset file must parse: ${JSON.stringify(result.dataset)}`);
     const record = checkpoint.snapshotReadyRecord(snapshot);
     assert.ok(record, `${c.name}: ready file must parse: ${JSON.stringify(result.ready)}`);
     assert.strictEqual(record.kind, c.kind, c.name);

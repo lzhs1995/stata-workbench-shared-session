@@ -20,6 +20,7 @@ function fixture(t, who = 'cmd', named = false) {
     assert.equal(p[key], path.join(p.stateDir, name));
   }
   fs.writeFileSync(snap.path, Buffer.alloc(1024, 1));
+  fs.writeFileSync(p.datasetPath, ['dataset-v1', nonce, b64('panelA'), b64('/data/auto.dta'), b64('15 Dec 2026 06:00'), '0'].join('\t') + '\n');
   fs.writeFileSync(p.snapshotReadyPath, 'ready\t' + nonce + '\tdata\n');
   for (const key of ['globalsPath', 'currentGraphPath', 'graphsPath']) fs.writeFileSync(p[key], '');
   fs.writeFileSync(p.defaultGraphObjectPath, '0\n');
@@ -264,14 +265,158 @@ test('snapshot.ready kind/obs mutation after finalization blocks L1 and L2 dispa
     assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, who + ' tampered empty L1');
     assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, who + ' tampered empty L2');
   }
-  // Legitimate obs and empty snapshots finalized directly still pass L1 and L2.
+  // Legitimate obs and empty snapshots finalized directly still pass L1 and L2 across all who modes.
   for (const [kind, line, expectCmd] of [['obs', 'obs\t74', 'set obs 74'], ['empty', 'empty', 'clear']]) {
+    for (const who of ['none', 'cmd', 'user', 'unset']) {
+      const {snap,p,finish}=fixture(t, who);
+      fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\t${line}\n`);
+      finish();
+      const l1 = core.restoreCode(snap);
+      const l2 = core.restoreCode(snap, null, { datasetOnly: true });
+      assert.ok(l1.includes(expectCmd) && l1 !== core.REFUSED_RESTORE_CODE, `${kind}/${who} valid L1`);
+      assert.ok(l2.includes(expectCmd) && l2 !== core.REFUSED_RESTORE_CODE, `${kind}/${who} valid L2`);
+      if (kind === 'empty') {
+        assert.ok(l1.split('\n').includes('clear') && !l1.includes(`use "${snap.path}"`) && !l1.includes('set obs '), `${who} empty L1`);
+        assert.ok(l2.split('\n').includes('clear') && !l2.includes(`use "${snap.path}"`) && !l2.includes('set obs '), `${who} empty L2`);
+      }
+    }
+  }
+  // obs 74 -> obs 75 mutation and missing readyBinding must also be refused.
+  {
     const {snap,p,finish}=fixture(t, 'none');
-    fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\t${line}\n`);
+    fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tobs\t74\n`);
     finish();
-    const l1 = core.restoreCode(snap);
-    const l2 = core.restoreCode(snap, null, { datasetOnly: true });
-    assert.ok(l1.includes(expectCmd) && l1 !== core.REFUSED_RESTORE_CODE, kind + ' valid L1');
-    assert.ok(l2.includes(expectCmd) && l2 !== core.REFUSED_RESTORE_CODE, kind + ' valid L2');
+    fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tobs\t75\n`);
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, 'obs 74 -> 75 L1');
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, 'obs 74 -> 75 L2');
+  }
+  {
+    const {snap,finish}=fixture(t, 'none');
+    finish();
+    snap.readyBinding = null;
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, 'missing readyBinding L1');
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, 'missing readyBinding L2');
+  }
+});
+
+test('dataset.tsv captures and restores c(filename)/c(filedate)/c(changed) across L1/L2 and refuses invalid/drifted/own-checkpoint records', async t => {
+  // 1. Snapshot code captures dataset identity before frame copy and publishes dataset.tsv before snapshot.ready.
+  {
+    const { snap } = fixture(t, 'cmd');
+    const sc = core.snapshotCode(snap);
+    assert.ok(sc.indexOf('st_global("c(filename)")') > 0 && sc.indexOf('st_global("c(filename)")') < sc.indexOf('frame copy'));
+    assert.ok(sc.indexOf('st_global("c(filedate)")') > 0 && sc.indexOf('st_global("c(filedate)")') < sc.indexOf('frame copy'));
+    assert.ok(sc.indexOf('dataset.tsv') > 0 && sc.indexOf('dataset.tsv') < sc.indexOf('snapshot.ready'));
+    const pg = core.peakGateCode(snap, null, 1024 * 1024);
+    assert.ok(pg.includes(String(65536 + core.DATASET_RECORD_MAX_BYTES)), 'peakGate bounds dataset.tsv overhead');
+    assert.ok(pg.includes('max(c(N)*c(width), max(c(N), 1))'), 'peakGate bounds k=0 placeholder column');
+  }
+
+  // 2. Clean, dirty, unnamed, and special-character filenames in non-default frame restore cleanly on L1 & L2 with single-line commands only.
+  const cases = [
+    { label: 'clean-local', fn: '/Applications/StataNow/ado/base/a/auto.dta', fd: '15 Dec 2026 06:00', changed: 0 },
+    { label: 'dirty-local', fn: '/Users/test/data/panel.dta', fd: '15 Dec 2026 06:05', changed: 1 },
+    { label: 'unnamed-clean', fn: '', fd: '', changed: 0 },
+    { label: 'unnamed-dirty', fn: '', fd: '', changed: 1 },
+    { label: 'special-chars', fn: '/tmp/数据 $mac `x` "q"\\a.dta', fd: '15 Dec 2026 $07:00', changed: 0 },
+    { label: 'user-prefixed-ok', fn: '/Users/test/workspace/codex_prerun_my_notes.dta', fd: '15 Dec 2026 07:10', changed: 0 },
+  ];
+  for (const c of cases) {
+    const { snap, p, finish } = fixture(t, 'cmd', true);
+    fs.writeFileSync(p.datasetPath, ['dataset-v1', nonce, b64('panelA'), b64(c.fn), b64(c.fd), String(c.changed)].join('\t') + '\n');
+    finish();
+    for (const opts of [undefined, { datasetOnly: true }]) {
+      const code = core.restoreCode(snap, null, opts);
+      assert.notEqual(code, core.REFUSED_RESTORE_CODE, c.label);
+      assert.equal(core.restorePlan(code, true).dispatch, true, c.label);
+      // R16J113: restore must contain no multiline brace blocks.
+      assert.ok(!code.split('\n').some(line => /[{}]/.test(line.trim())), `${c.label} no braces in restore`);
+      const loadIdx = code.indexOf(`use "${snap.path}", clear`);
+      const preDecodeIdx = code.indexOf(`mata: st_local("__wb_ds_fn", base64decode("${b64(c.fn)}"))`);
+      const detachIdx = code.indexOf('mata: st_updata(1)', loadIdx);
+      const finalIdx = code.lastIndexOf(`mata: st_updata(${c.changed})`);
+      const doneIdx = code.indexOf('___CODEX_CHECKPOINT_RESTORED___');
+      assert.ok(preDecodeIdx > 0 && preDecodeIdx < loadIdx, `${c.label} preflight decode before use`);
+      assert.ok(detachIdx > loadIdx && detachIdx < finalIdx, `${c.label} immediate detach after use`);
+      assert.ok(finalIdx > loadIdx && finalIdx < doneIdx, `${c.label} final restore before marker`);
+      assert.ok(code.slice(finalIdx, doneIdx).includes(`mata: assert(st_global("c(filename)") == base64decode("${b64(c.fn)}"))`));
+      assert.ok(code.slice(finalIdx, doneIdx).includes(`mata: assert(st_global("c(filedate)") == base64decode("${b64(c.fd)}"))`));
+      assert.ok(code.slice(finalIdx, doneIdx).includes(`if c(changed) != ${c.changed} exit 459`));
+    }
+  }
+
+  // 3. Fail-closed refusals before use/clear (missing, wrong nonce, malformed, bad b64, bad changed, frame mismatch, own checkpoint/.state path, drift, missing binding).
+  const badRows = [
+    ['missing', null],
+    ['wrong-nonce', ['dataset-v1', 'd'.repeat(32), b64('panelA'), b64('/a.dta'), '', '0'].join('\t') + '\n'],
+    ['duplicate-line', ['dataset-v1', nonce, b64('panelA'), '', '', '0'].join('\t') + '\ndataset-v1\t' + nonce + '\t' + b64('panelA') + '\t\t\t0\n'],
+    ['truncated', `dataset-v1\t${nonce}\t${b64('panelA')}\n`],
+    ['bad-changed', ['dataset-v1', nonce, b64('panelA'), '', '', '2'].join('\t') + '\n'],
+    ['non-canonical-b64', ['dataset-v1', nonce, b64('panelA'), 'AA==\t', '', '0'].join('\t') + '\n'],
+    ['frame-mismatch', ['dataset-v1', nonce, b64('otherFrame'), b64('/a.dta'), '', '0'].join('\t') + '\n'],
+  ];
+  for (const [name, content] of badRows) {
+    const { snap, p } = fixture(t, 'none');
+    if (content === null) fs.unlinkSync(p.datasetPath);
+    else fs.writeFileSync(p.datasetPath, content);
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, `${name} L1`);
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, `${name} L2`);
+  }
+
+  // Own checkpoint .dta or .state internal path refused as original filename.
+  for (const kind of ['own-dta', 'own-state-file']) {
+    const { snap, p } = fixture(t, 'none');
+    const badFn = kind === 'own-dta' ? snap.path : path.join(p.stateDir, 'nested.dta');
+    fs.writeFileSync(p.datasetPath, ['dataset-v1', nonce, b64('panelA'), b64(badFn), '', '0'].join('\t') + '\n');
+    assert.equal(core.datasetRecord(snap), null, kind);
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, `${kind} L1`);
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, `${kind} L2`);
+  }
+
+  // Post-finalization drift & missing datasetBinding refused.
+  {
+    const { snap, p, finish } = fixture(t, 'cmd');
+    finish();
+    fs.writeFileSync(p.datasetPath, ['dataset-v1', nonce, b64('panelA'), b64('/other.dta'), '', '1'].join('\t') + '\n');
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, 'drifted dataset.tsv L1');
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, 'drifted dataset.tsv L2');
+  }
+  {
+    const { snap, finish } = fixture(t, 'cmd');
+    finish();
+    snap.datasetBinding = null;
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, 'missing datasetBinding L1');
+    assert.equal(core.restoreCode(snap, null, { datasetOnly: true }), core.REFUSED_RESTORE_CODE, 'missing datasetBinding L2');
+  }
+
+  // Early-stop waitForSnapshot binds datasetBinding and fallback enrich() preserves it against drift.
+  {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-ds-early-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const snap = { path: path.join(root, 'early.dta'), runId: 'early' };
+    let calls = 0;
+    const atomic = core.beginAtomic({
+      snapshot: snap, cwd: root,
+      runSelection: async () => {
+        calls += 1;
+        const p = core.checkpointPaths(snap);
+        if (calls === 1) {
+          fs.writeFileSync(snap.path, Buffer.alloc(1024, 2));
+          fs.writeFileSync(p.datasetPath, ['dataset-v1', snap.checkpointNonce, b64('default'), b64('/orig.dta'), '', '0'].join('\t') + '\n');
+          fs.writeFileSync(p.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tdata\n`);
+          return { success: true, rc: 0 };
+        }
+        // Fallback attempts to mutate dataset.tsv while enriching -> must fail!
+        fs.writeFileSync(p.datasetPath, ['dataset-v1', snap.checkpointNonce, b64('default'), b64('/tampered.dta'), '', '1'].join('\t') + '\n');
+        for (const key of ['globalsPath', 'estimatesPath', 'graphsPath', 'currentGraphPath']) fs.writeFileSync(p[key], '');
+        fs.writeFileSync(p.defaultGraphObjectPath, '0\n');
+        fs.writeFileSync(p.activePath, `active-v1\t${snap.checkpointNonce}\tnone\t${b64('default')}\t0\t\t\n`);
+        return { success: true, rc: 0 };
+      },
+    });
+    await atomic.snapshotReady;
+    assert.ok(snap.datasetBinding && snap.readyBinding, 'waitForSnapshot locks bindings early');
+    await assert.rejects(() => core.completeAtomic(atomic, { cwd: root }), /dataset identity/);
+    assert.equal(core.restoreCode(snap), core.REFUSED_RESTORE_CODE, 'drifted early binding refused');
   }
 });

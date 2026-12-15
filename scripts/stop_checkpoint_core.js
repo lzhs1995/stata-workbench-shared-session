@@ -56,11 +56,14 @@ function readNames(file) {
     .filter((name) => STATA_NAME.test(name));
 }
 
+const DATASET_RECORD_MAX_BYTES = 16384;
+
 function checkpointPaths(snapshot) {
   const stateDir = snapshot.stateDir || `${snapshot.path}.state`;
   return {
     stateDir,
     snapshotReadyPath: path.join(stateDir, "snapshot.ready"),
+    datasetPath: path.join(stateDir, "dataset.tsv"),
     globalsPath: path.join(stateDir, "globals.b64.tsv"),
     estimatesPath: path.join(stateDir, "estimates.txt"),
     activePath: path.join(stateDir, "active.tsv"),
@@ -110,6 +113,95 @@ function snapshotReadyRecord(snapshot) {
       return { nonce: match[1], kind: "obs", obs, path: readyPath };
     }
     return { nonce: match[1], kind: match[2], path: readyPath };
+  } catch {
+    return null;
+  }
+}
+
+function normalizePathForOwnCheck(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const unix = raw.replace(/\\/g, "/");
+  const resolved = /^[A-Za-z]:\//.test(unix)
+    ? unix.replace(/\/+$/, "")
+    : path.resolve(unix).replace(/\\/g, "/").replace(/\/+$/, "");
+  return process.platform === "win32" || process.platform === "darwin"
+    ? resolved.toLowerCase()
+    : resolved;
+}
+
+function tryRealpathForOwnCheck(value) {
+  try {
+    return normalizePathForOwnCheck(fs.realpathSync(String(value || "")));
+  } catch {
+    return null;
+  }
+}
+
+function isSameOrInsideOwnPath(candidate, target, isDir) {
+  const candidates = new Set([normalizePathForOwnCheck(candidate), tryRealpathForOwnCheck(candidate)].filter(Boolean));
+  const targets = new Set([normalizePathForOwnCheck(target), tryRealpathForOwnCheck(target)].filter(Boolean));
+  for (const a of candidates) {
+    for (const b of targets) {
+      if (a === b) return true;
+      if (isDir && a.startsWith(b + "/")) return true;
+    }
+  }
+  return false;
+}
+
+function isOwnCheckpointFilename(snapshot, candidate) {
+  if (!candidate) return false;
+  const paths = checkpointPaths(snapshot);
+  return isSameOrInsideOwnPath(candidate, snapshot.path, false) ||
+    isSameOrInsideOwnPath(candidate, paths.stateDir, true);
+}
+
+// Dataset identity (frame, c(filename), c(filedate), c(changed)) is captured
+// alongside the dataset copy so Soft Stop restore never leaves c(filename)
+// pointing at the temporary checkpoint .dta that cleanup() deletes.
+function datasetRecord(snapshot) {
+  try {
+    const nonce = checkpointNonce(snapshot);
+    const { stateDir, datasetPath } = checkpointPaths(snapshot);
+    if (!fs.lstatSync(stateDir).isDirectory()) return null;
+    const stat = fs.lstatSync(datasetPath);
+    if (!nonce || !stat.isFile() || stat.size <= 0 || stat.size > DATASET_RECORD_MAX_BYTES) return null;
+    const bytes = fs.readFileSync(datasetPath);
+    const text = bytes.toString("utf8");
+    if (!Buffer.from(text, "utf8").equals(bytes)) return null;
+    const m = /^dataset-v1\t([0-9a-f]{32})\t([A-Za-z0-9+/]+=*)\t([A-Za-z0-9+/]*=*)\t([A-Za-z0-9+/]*=*)\t([01])\r?\n$/.exec(text);
+    if (!m || m[0] !== text || m[1] !== nonce) return null;
+    const [, , frame, filename, filedate, changedStr] = m;
+    for (const field of [frame, filename, filedate]) {
+      if (Buffer.from(field, "base64").toString("base64") !== field) return null;
+    }
+    const decodedFrame = Buffer.from(frame, "base64").toString("utf8");
+    if (!decodedFrame) return null;
+    const decodedFilename = Buffer.from(filename, "base64").toString("utf8");
+    const decodedFiledate = Buffer.from(filedate, "base64").toString("utf8");
+    if (isOwnCheckpointFilename(snapshot, decodedFilename)) return null;
+    const identity = [snapshot.path, datasetPath].map((file) => {
+      const st = fs.lstatSync(file, { bigint: true });
+      if (!st.isFile() || st.size < 1n) throw new Error("missing dataset identity component");
+      return [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].join("/");
+    }).join("|");
+    const binding = crypto.createHash("sha256").update(text).update(identity).digest("hex");
+    if (snapshot.datasetBinding && snapshot.datasetBinding !== binding) return null;
+    return {
+      version: "dataset-v1",
+      nonce,
+      frame,
+      filename,
+      filedate,
+      changed: Number(changedStr),
+      decodedFrame,
+      decodedFilename,
+      decodedFiledate,
+      path: datasetPath,
+      binding,
+      bytes: stat.size,
+    };
   } catch {
     return null;
   }
@@ -360,6 +452,10 @@ function snapshotCode(snapshot, stataString) {
     "_return hold `__codex_snap_r'",
     'local __codex_snapshot_kind "data"',
     "capture noisily break {",
+    '    mata: st_local("__wb_ds_frame64", base64encode(st_framecurrent()))',
+    '    mata: st_local("__wb_ds_fn64", base64encode(st_global("c(filename)")))',
+    '    mata: st_local("__wb_ds_fd64", base64encode(st_global("c(filedate)")))',
+    "    local __wb_ds_changed = (c(changed) != 0)",
     "    frame copy `c(frame)' `__codex_snap_frame'",
     // save needs one variable. k=0 N=0 gets one placeholder observation;
     // k=0 N>0 keeps its N rows (set obs cannot shrink: r(198)) and records N
@@ -381,10 +477,13 @@ function snapshotCode(snapshot, stataString) {
     "capture frame drop `__codex_snap_frame'",
     "local __codex_snap_drop_rc = _rc",
     "local __codex_snap_ready_rc = 0",
-    // Publish only after the data copy is saved and its temporary frame gone.
+    // Publish dataset.tsv before snapshot.ready so a write failure never publishes ready.
     // File commands remain inside the r() guard, including failed writes.
     "if `__codex_snapshot_rc' == 0 & `__codex_snap_drop_rc' == 0 {",
     "    capture noisily {",
+    `        file open \`__codex_sfh' using "${q(paths.datasetPath)}", write text replace`,
+    `        file write \`__codex_sfh' "dataset-v1" _tab "${nonce}" _tab "\`__wb_ds_frame64'" _tab "\`__wb_ds_fn64'" _tab "\`__wb_ds_fd64'" _tab "\`__wb_ds_changed'" _n`,
+    "        file close `__codex_sfh'",
     `        file open \`__codex_sfh' using "${q(paths.snapshotReadyPath)}", write text replace`,
     `        file write \`__codex_sfh' "ready" _tab "${nonce}" _tab "\`__codex_snapshot_kind'"`,
     `        if "\`__codex_snapshot_kind'" == "obs" file write \`__codex_sfh' _tab "\`__codex_snapshot_obs'"`,
@@ -392,6 +491,7 @@ function snapshotCode(snapshot, stataString) {
     "        file close `__codex_sfh'",
     "    }",
     "    local __codex_snap_ready_rc = _rc",
+    "    capture file close `__codex_sfh'",
     "}",
     "capture _return restore `__codex_snap_r'",
     "local __codex_snap_r_rc = _rc",
@@ -445,13 +545,13 @@ function peakGateCode(snapshot, stataString, budgetBytes) {
     "capture noisily {",
     "    quietly memory",
     "    scalar `__wb_dk_peak' = r(stata_sr_a)",
-    "    scalar `__wb_dk_peak' = scalar(`__wb_dk_peak') + 65536",
+    `    scalar \`__wb_dk_peak' = scalar(\`__wb_dk_peak') + ${65536 + DATASET_RECORD_MAX_BYTES}`,
     "    if \"`e(cmd)'\" != \"\" scalar `__wb_dk_peak' = scalar(`__wb_dk_peak') + r(stata_sr_a) + c(N) + 1114112",
     "    mata: st_local(\"__wb_dk_frames\", invtokens(st_framedir()'))",
     "    foreach __wb_dk_f of local __wb_dk_frames {",
     "        frame `__wb_dk_f' {",
     "            quietly memory",
-    "            scalar `__wb_dk_orig' = c(N)*c(width) + 2048*c(k) + 1048576 + r(data_strl_u) + 2*r(data_etc_u)",
+    "            scalar `__wb_dk_orig' = max(c(N)*c(width), max(c(N), 1)) + 2048*c(k) + 1048576 + r(data_strl_u) + 2*r(data_etc_u)",
     "            if c(changed) == 0 & `\"`c(filename)'\"' != \"\" {",
     "                if regexm(`\"`c(filename)'\"', \"^[A-Za-z][A-Za-z0-9+.-]*://\") error 601",
     "                file open `__wb_dk_fh' using `\"`c(filename)'\"', read binary",
@@ -566,7 +666,8 @@ function initializeCheckpoint(snapshot, options = {}) {
       : ((!options.cleanStart && checkpointNonce(snapshot)) ||
         crypto.randomBytes(16).toString("hex")),
     activeBinding: null, activePresent: false, activeBytes: 0,
-    readyBinding: null,
+    readyBinding: options.cleanStart ? null : (snapshot.readyBinding || null),
+    datasetBinding: options.cleanStart ? null : (snapshot.datasetBinding || null),
     stateComplete: false,
     stateError: null,
     sourceMode: snapshot.sourceMode || options.sourceMode || null,
@@ -578,6 +679,7 @@ function initializeCheckpoint(snapshot, options = {}) {
 function finalizeCheckpoint(snapshot, result) {
   const paths = checkpointPaths(snapshot);
   const ready = snapshotReadyRecord(snapshot);
+  const dataset = datasetRecord(snapshot);
   const active = activeRecord(snapshot);
   const estimates = readNames(paths.estimatesPath);
   const graphs = readNames(paths.graphsPath);
@@ -586,11 +688,16 @@ function finalizeCheckpoint(snapshot, result) {
     : [];
   const defaultGraphObjectPreexisting = readBinaryFlag(paths.defaultGraphObjectPath);
   const ok = result?.success !== false && !result?.error && Number(result?.rc || 0) === 0;
-  const complete = ok && !!ready && !!active && fs.existsSync(paths.globalsPath) &&
+  const readyKey = readyBinding(ready);
+  const readyConsistent = Boolean(ready && (!snapshot.readyBinding || snapshot.readyBinding === readyKey));
+  const frameConsistent = Boolean(dataset && active && dataset.frame === active.frame);
+  const complete = ok && readyConsistent && !!dataset && !!active && frameConsistent &&
+    fs.existsSync(paths.globalsPath) &&
     fs.existsSync(paths.estimatesPath) && fs.existsSync(paths.graphsPath) &&
     defaultGraphObjectPreexisting !== null;
   Object.assign(snapshot, {
-    readyBinding: readyBinding(ready),
+    readyBinding: snapshot.readyBinding || readyKey,
+    datasetBinding: snapshot.datasetBinding || dataset?.binding || null,
     activeBinding: active?.binding || null,
     activePresent: Boolean(active?.cmd),
     activeBytes: active?.bytes || 0,
@@ -598,11 +705,15 @@ function finalizeCheckpoint(snapshot, result) {
     stateError: complete
       ? null
       : (ok
-        ? (!ready
-          ? "atomic checkpoint state incomplete (missing or invalid snapshot ready record)"
-          : (!active
-            ? "atomic checkpoint state incomplete (missing or invalid active estimate record)"
-            : "atomic checkpoint state incomplete"))
+        ? (!readyConsistent
+          ? "atomic checkpoint state incomplete (missing or drifted snapshot ready record)"
+          : (!dataset
+            ? "atomic checkpoint state incomplete (missing or invalid dataset identity record)"
+            : (!active
+              ? "atomic checkpoint state incomplete (missing or invalid active estimate record)"
+              : (!frameConsistent
+                ? "atomic checkpoint state incomplete (dataset/active frame mismatch)"
+                : "atomic checkpoint state incomplete"))))
         : (result?.error?.message || result?.error || result?.stderr || "checkpoint command failed")),
     defaultGraphObjectPreexisting: defaultGraphObjectPreexisting === null
       ? null
@@ -702,6 +813,8 @@ function waitForSnapshot(snapshot, workPromise, options = {}) {
         if (isSnapshotReady(snapshot)) {
           const stat = fs.statSync(snapshot.path);
           const ready = snapshotReadyRecord(snapshot);
+          const dataset = datasetRecord(snapshot);
+          if (!ready || !dataset) throw new Error("checkpoint dataset identity missing");
           settleDiskGate(snapshot, !workSettled);
           if (snapshot.diskPending) throw new Error("checkpoint disk decision missing");
           Object.assign(snapshot, {
@@ -709,6 +822,8 @@ function waitForSnapshot(snapshot, workPromise, options = {}) {
             at: new Date().toISOString(),
             provisional: false,
             snapshotKind: ready.kind,
+            readyBinding: snapshot.readyBinding || readyBinding(ready),
+            datasetBinding: snapshot.datasetBinding || dataset.binding,
           });
           if (snapshot.disk) snapshot.checkpoint = "write";
           resolve(snapshot);
@@ -1016,8 +1131,12 @@ function restoreCode(snapshot, stataString, options = {}) {
   if (!ready) return "";
   if (snapshot.readyBinding && readyBinding(ready) !== snapshot.readyBinding) return REFUSED_RESTORE_CODE;
   if (snapshot.stateComplete === true && !snapshot.readyBinding) return REFUSED_RESTORE_CODE;
+  const dataset = datasetRecord(snapshot);
+  if (!dataset) return REFUSED_RESTORE_CODE;
+  if (snapshot.datasetBinding && dataset.binding !== snapshot.datasetBinding) return REFUSED_RESTORE_CODE;
+  if (snapshot.stateComplete === true && !snapshot.datasetBinding) return REFUSED_RESTORE_CODE;
   const active = activeRecord(snapshot);
-  if (!active) return REFUSED_RESTORE_CODE;
+  if (!active || active.frame !== dataset.frame) return REFUSED_RESTORE_CODE;
   const defaultGraphObjectPreexisting = readBinaryFlag(paths.defaultGraphObjectPath);
   if (defaultGraphObjectPreexisting === null) return REFUSED_RESTORE_CODE;
   // datasetOnly：升级路径（L2）专用的降级恢复。只做数据集 + 全局，
@@ -1043,13 +1162,28 @@ function restoreCode(snapshot, stataString, options = {}) {
       return REFUSED_RESTORE_CODE;
     }
   }
-  const lines = [...globalLines.preflight,
-    ...activePreflight(active, paths, q, datasetOnly), ready.kind === "data"
-    ? `use "${q(snapshot.path)}", clear`
-    : "clear"];
+  const lines = [
+    ...globalLines.preflight,
+    ...activePreflight(active, paths, q, datasetOnly),
+    `mata: st_local("__wb_ds_fn", base64decode("${dataset.filename}"))`,
+    `mata: st_local("__wb_ds_fd", base64decode("${dataset.filedate}"))`,
+    ready.kind === "data"
+      ? `use "${q(snapshot.path)}", clear`
+      : "clear",
+  ];
   // No variables but N observations: the saved file only holds a placeholder
   // column, so rebuild the exact N instead of loading it.
   if (ready.kind === "obs") lines.push(`set obs ${ready.obs}`);
+  // Immediately detach the temporary checkpoint path from c(filename) and mark
+  // c(changed)=1 during restoration so an interrupted restore never leaves a
+  // clean c(changed)==0 pointer to a checkpoint file that cleanup() deletes.
+  lines.push(
+    `mata: st_local("__wb_ds_fn", base64decode("${dataset.filename}"))`,
+    `mata: st_local("__wb_ds_fd", base64decode("${dataset.filedate}"))`,
+    "global S_FN : copy local __wb_ds_fn",
+    "global S_FNDATE : copy local __wb_ds_fd",
+    "mata: st_updata(1)"
+  );
   // R16J116: a drained cancellation in native graphics left a broken axis/view
   // class cache (Super invalid member variable identifier). Dropping graph names
   // cannot reset that cache. Stata's supported discard resets it, but also clears
@@ -1124,6 +1258,15 @@ function restoreCode(snapshot, stataString, options = {}) {
     "if `__codex_restore_rc' != 0 exit `__codex_restore_rc'",
     ...(datasetOnly ? [] : activeRestore(active, paths, q)),
     ...globalLines.restore,
+    `mata: assert(st_framecurrent() == base64decode("${dataset.frame}"))`,
+    `mata: st_local("__wb_ds_fn", base64decode("${dataset.filename}"))`,
+    `mata: st_local("__wb_ds_fd", base64decode("${dataset.filedate}"))`,
+    "global S_FN : copy local __wb_ds_fn",
+    "global S_FNDATE : copy local __wb_ds_fd",
+    `mata: st_updata(${dataset.changed})`,
+    `mata: assert(st_global("c(filename)") == base64decode("${dataset.filename}"))`,
+    `mata: assert(st_global("c(filedate)") == base64decode("${dataset.filedate}"))`,
+    `if c(changed) != ${dataset.changed} exit 459`,
     'display as text "___CODEX_CHECKPOINT_RESTORED___"',
     ""
   );
@@ -1230,7 +1373,7 @@ function classifyRestoreSnapshot(snapshot) {
 
 function isSnapshotReady(snapshot) {
   if (!isRestoreCapable(snapshot)) return false;
-  return snapshotReadyRecord(snapshot) !== null;
+  return snapshotReadyRecord(snapshot) !== null && datasetRecord(snapshot) !== null;
 }
 
 function shouldCleanupAfterFailure(snapshot) {
@@ -1523,7 +1666,9 @@ function publicSummary(snapshot) {
 
 module.exports = {
   STATA_NAME,
+  DATASET_RECORD_MAX_BYTES,
   activeRecord,
+  datasetRecord,
   atomicCheckpointCode,
   beginAtomic,
   checkpointCode,

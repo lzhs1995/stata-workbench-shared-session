@@ -68,6 +68,7 @@ function fixture(name, { truncated }) {
   const snap = { path: path.join(tmp, name + ".dta"), checkpointNonce: "351b75fe00623bf0aec98d4850f1e2a3", bytes: 2470699, runId: "run_s40" };
   fs.writeFileSync(snap.path, Buffer.alloc(4096, 1));
   const st = core.initializeCheckpoint(snap, { checkpointNonce: snap.checkpointNonce });
+  fs.writeFileSync(st.datasetPath, `dataset-v1\t${snap.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
   fs.writeFileSync(st.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tdata\n`);
   fs.writeFileSync(st.globalsPath, "");
   fs.writeFileSync(st.estimatesPath, "t8_adv01\n");

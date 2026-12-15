@@ -11,8 +11,8 @@
       "bytes": 578
     },
     "scripts/stop_checkpoint_core.js": {
-      "sha256": "47cc326c816ca20af096097c433237ed73cd1c1cb7f0f307f5689304f88cb0e7",
-      "bytes": 70528
+      "sha256": "c61547c00acb3d480a01c8824c7c538405d640353a1a4f12b61a76f38a8b8365",
+      "bytes": 77641
     },
     "scripts/static_windows_gate.js": {
       "sha256": "42f9960b8d417bd4cb2d82d9007f729ee80aabe247dfc628697f5dfa4f0ee5c8",
@@ -71,8 +71,8 @@
       "bytes": 47117
     },
     "scripts/escalation_ladder_gate.js": {
-      "sha256": "9d224b5eb09b29fb67404bf0557a558d76968e660a77ae91eb2438272cd4276a",
-      "bytes": 10602
+      "sha256": "c6787aa021211687d5524282bb171e488d028a7c714520d443756ed5168b769d",
+      "bytes": 10762
     },
     "scripts/data_browser_response_core.js": {
       "sha256": "99a50e3a4871cd5ebf7e18c69b38eb69def922223a844f9fd70c81631d7f6422",

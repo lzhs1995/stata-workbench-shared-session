@@ -54,6 +54,7 @@ const BLOCKS = {
 function writeSnapshot(snap) {
   writePeak(snap);
   fs.writeFileSync(snap.path, Buffer.alloc(600));
+  fs.writeFileSync(snap.datasetPath, `dataset-v1\t${snap.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
   fs.writeFileSync(snap.snapshotReadyPath, `ready\t${snap.checkpointNonce}\tdata\n`);
 }
 function writeState(snap) {

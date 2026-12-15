@@ -220,6 +220,7 @@ function scriptedStata(snapshot, { go, peak = 1000, holdMs = 0, record = true, c
     if (record) fs.writeFileSync(snapshot.peakPath, `peak\t${snapshot.checkpointNonce}\t${peak === null ? "unknown" : String(peak).padStart(21)}\t${go ? 1 : 0}\n`);
     if (!go) return { success: true, rc: 0 };
     fs.writeFileSync(snapshot.path, Buffer.alloc(4096));
+    fs.writeFileSync(snapshot.datasetPath, `dataset-v1\t${snapshot.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
     fs.writeFileSync(snapshot.snapshotReadyPath, `ready\t${snapshot.checkpointNonce}\tdata\n`);
     await delay(holdMs);
     fs.writeFileSync(snapshot.globalsPath, "");
@@ -354,6 +355,7 @@ async function atomicPaths() {
       const runSelection = async () => {
         fs.writeFileSync(snapshot.peakPath, `peak\t${snapshot.checkpointNonce}\t${String(2 * GB).padStart(21)}\t1\n`);
         fs.writeFileSync(snapshot.path, Buffer.alloc(4096));
+        fs.writeFileSync(snapshot.datasetPath, `dataset-v1\t${snapshot.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
         fs.writeFileSync(snapshot.snapshotReadyPath, `ready\t${snapshot.checkpointNonce}\tdata\n`);
         return { success: false, rc: 1 };
       };
@@ -483,6 +485,7 @@ async function atomicPaths() {
       runSelection: async () => {
         const st = C.checkpointPaths(snapA);
         fs.writeFileSync(snapA.path, Buffer.alloc(4096, 1));
+        fs.writeFileSync(st.datasetPath, `dataset-v1\t${snapA.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
         fs.writeFileSync(st.snapshotReadyPath, `ready\t${snapA.checkpointNonce}\tdata\n`);
         fs.writeFileSync(st.peakPath, `peak\t${snapA.checkpointNonce}\t1000\t1\n`);
         return { success: false, rc: 1, error: "incomplete" };
@@ -507,6 +510,7 @@ async function atomicPaths() {
       runSelection: async () => {
         const st = C.checkpointPaths(snapB);
         fs.writeFileSync(snapB.path, Buffer.alloc(4096, 1));
+        fs.writeFileSync(st.datasetPath, `dataset-v1\t${snapB.checkpointNonce}\tZGVmYXVsdA==\t\t\t0\n`);
         fs.writeFileSync(st.snapshotReadyPath, `ready\t${snapB.checkpointNonce}\tdata\n`);
         fs.writeFileSync(st.peakPath, `peak\t${snapB.checkpointNonce}\t1000\t1\n`);
         fs.writeFileSync(st.globalsPath, "");

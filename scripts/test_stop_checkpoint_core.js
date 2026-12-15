@@ -27,8 +27,17 @@ function writeCheckpointFiles(target) {
   fs.writeFileSync(path.join(paths.stateDir, "graph_good_graph.gph"), "graph", "utf8");
 }
 
-function writeSnapshotReady(target) {
+function writeSnapshotReady(target, opts = {}) {
   const paths = checkpoint.checkpointPaths(target);
+  const frame64 = Buffer.from(opts.frame || "default", "utf8").toString("base64");
+  const fn64 = Buffer.from(opts.filename || "", "utf8").toString("base64");
+  const fd64 = Buffer.from(opts.filedate || "", "utf8").toString("base64");
+  const changed = opts.changed ? 1 : 0;
+  fs.writeFileSync(
+    paths.datasetPath,
+    `dataset-v1\t${target.checkpointNonce}\t${frame64}\t${fn64}\t${fd64}\t${changed}\n`,
+    "utf8"
+  );
   fs.writeFileSync(
     paths.snapshotReadyPath,
     `ready\t${target.checkpointNonce}\t${target.snapshotKind || "data"}\n`,
@@ -512,9 +521,12 @@ try {
       cwd: root,
       runSelection: async () => {
         fallbackPrimaryCalls += 1;
-        fs.writeFileSync(fallbackSnapshot.path, Buffer.alloc(1024, 3));
-        writeSnapshotReady(fallbackSnapshot);
-        if (fallbackPrimaryCalls > 1) writeCheckpointFiles(fallbackSnapshot);
+        if (fallbackPrimaryCalls === 1) {
+          fs.writeFileSync(fallbackSnapshot.path, Buffer.alloc(1024, 3));
+          writeSnapshotReady(fallbackSnapshot);
+        } else {
+          writeCheckpointFiles(fallbackSnapshot);
+        }
         return { success: true, rc: 0, logPath: "/tmp/incomplete.log" };
       },
     });
