@@ -1169,9 +1169,9 @@ function restoreCode(snapshot, stataString, options = {}) {
   }
   const lines = [
     ...globalLines.preflight,
-    ...activePreflight(active, paths, q, datasetOnly),
     `mata: st_local("__wb_ds_fn", base64decode("${dataset.filename}"))`,
     `mata: st_local("__wb_ds_fd", base64decode("${dataset.filedate}"))`,
+    ...activePreflight(active, paths, q, datasetOnly),
     ready.kind === "data"
       ? `use "${q(snapshot.path)}", clear`
       : "clear",

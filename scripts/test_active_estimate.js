@@ -339,7 +339,9 @@ test('dataset.tsv captures and restores c(filename)/c(filedate)/c(changed) acros
       const detachIdx = code.indexOf('mata: st_updata(1)', loadIdx);
       const finalIdx = code.lastIndexOf(`mata: st_updata(${c.changed})`);
       const doneIdx = code.indexOf('___CODEX_CHECKPOINT_RESTORED___');
-      assert.ok(preDecodeIdx > 0 && preDecodeIdx < loadIdx, `${c.label} preflight decode before use`);
+      assert.ok(preDecodeIdx >= 0 && preDecodeIdx < loadIdx, `${c.label} preflight decode before use`);
+      const activeMaskIdx = code.indexOf('active-sample.dta');
+      if (activeMaskIdx >= 0) assert.ok(preDecodeIdx < activeMaskIdx, `${c.label} preflight decode before activePreflight`);
       assert.ok(detachIdx > loadIdx && detachIdx < finalIdx, `${c.label} immediate detach after use`);
       assert.ok(finalIdx > loadIdx && finalIdx < doneIdx, `${c.label} final restore before marker`);
       assert.ok(code.slice(finalIdx, doneIdx).includes(`mata: assert(st_global("c(filename)") == base64decode("${b64(c.fn)}"))`));

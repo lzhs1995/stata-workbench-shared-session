@@ -149,6 +149,122 @@ async function runRestore(source, snapshot, admitted) {
     assert.equal(r.restore.ok, true);
     assert.equal(r.readiness.ready, true);
   }
+
+  // 6. L2 重连后防过期恢复码回归（30 组变异 + 6 组未变正控）：
+  //    data/obs/empty × 首次重连/二次重连 × 5 种重连期变异，均必须拒绝派发、
+  //    标记 RECOVERY_FAILED 且不清理快照；未变正控则正常完成 L2 恢复。
+  async function runL2Escalation(source, { kind, retryAttempt, mutate }) {
+    const dir = fs.mkdtempSync(path.join(tmp, `l2-${kind}-${retryAttempt}-`));
+    const nonce = "a".repeat(32);
+    const snap = { path: path.join(dir, "state.dta"), runId: "run_l2", checkpointNonce: nonce };
+    const st = core.initializeCheckpoint(snap, { checkpointNonce: nonce });
+    fs.writeFileSync(snap.path, Buffer.alloc(1024, 3));
+    const readyLine = kind === "obs" ? `ready\t${nonce}\tobs\t74\n` : `ready\t${nonce}\t${kind}\n`;
+    const b64 = (s) => Buffer.from(s, "utf8").toString("base64");
+    const origFn = "/tmp/orig_file.dta";
+    fs.writeFileSync(st.datasetPath, ["dataset-v1", nonce, b64("default"), b64(origFn), "", "0"].join("\t") + "\n");
+    fs.writeFileSync(st.snapshotReadyPath, readyLine);
+    for (const f of [st.globalsPath, st.estimatesPath, st.graphsPath, st.currentGraphPath]) fs.writeFileSync(f, "");
+    fs.writeFileSync(st.defaultGraphObjectPath, "0\n");
+    fs.writeFileSync(st.activePath, `active-v1\t${nonce}\tnone\t${b64("default")}\t${kind === "empty" ? 0 : 74}\t\t\n`);
+    core.finalizeCheckpoint(snap, { success: true, rc: 0 });
+    assert.equal(snap.stateComplete, true, snap.stateError || "L2 fixture complete");
+
+    const s = source.slice(source.indexOf("globalThis.__codexSoftStop=async"));
+    const from = s.indexOf("let __restoreCode=");
+    const tailAnchor = 'catch(__hardRestoreError){__restore={ok:false,path:__snapshot.path,escalated:true,initialError:__initialRestoreError,error:__hardRestoreError?.message||String(__hardRestoreError)}}}';
+    const to = s.indexOf(tailAnchor, from);
+    assert.ok(from > 0 && to > from, "full L1+L2 restore branch located");
+    const body = s.slice(from, to + tailAnchor.length);
+
+    const dispatched = [];
+    let connectCount = 0;
+    let l1Failed = false;
+    let firstL2Failed = false;
+    const ctx = vm.createContext({
+      Promise, Error, String, Number, Object, clearTimeout, JSON, Date,
+      setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; },
+      JA: fs, __codexStataString: null, __snapshot: snap, __runId: "run_l2",
+      __restore: null, __hardEscalated: false, __hardReset: null,
+      __codexPayloadAdmittedAtStop: true,
+      __codexGuardWrap: (_policy, _id, work) => work(),
+      zg: {
+        connect: async () => {
+          connectCount += 1;
+          if (mutate && connectCount === retryAttempt) mutate(snap, st, origFn, b64, nonce);
+          return true;
+        },
+        runSelection: async (code, opts) => {
+          if (!l1Failed) {
+            l1Failed = true;
+            throw new Error("simulated L1 failure");
+          }
+          if (retryAttempt === 2 && !firstL2Failed) {
+            firstL2Failed = true;
+            throw new Error("simulated first L2 stale reconnect failure");
+          }
+          dispatched.push({ code, runId: opts && opts.runId });
+          return { success: true, rc: 0, logPath: "l2.log" };
+        },
+      },
+    });
+    ctx.globalThis = ctx;
+    ctx.globalThis.__codexStopCheckpointRef = core;
+    ctx.globalThis.__codexExecGuardRef = guard;
+    ctx.globalThis.__codexForceReset = async () => ({ ok: true, trueReady: true, notReadyReason: null, cleanup: null });
+
+    await vm.runInContext("(async()=>{" + body + "})()", ctx);
+    const readiness = core.softStopReadiness(ctx.__restore, ctx.__hardReset);
+    const cleaned = readiness.ready === true;
+    if (cleaned) core.cleanup(snap);
+    return {
+      dispatched,
+      restore: ctx.__restore,
+      readiness,
+      cleaned,
+      snapshotExists: fs.existsSync(snap.path),
+    };
+  }
+
+  const mutations = [
+    ["delete-dataset-tsv", (_snap, st) => fs.unlinkSync(st.datasetPath)],
+    ["delete-dataset-binding", (snap) => { snap.datasetBinding = null; }],
+    ["change-dta-length", (snap) => fs.writeFileSync(snap.path, Buffer.alloc(2048, 9))],
+    ["delete-snapshot-ready", (_snap, st) => fs.unlinkSync(st.snapshotReadyPath)],
+    ["same-size-filename-overwrite", (_snap, st, _orig, b64, nonce) => {
+      fs.writeFileSync(st.datasetPath, ["dataset-v1", nonce, b64("default"), b64("/tmp/evil_file.dta"), "", "0"].join("\t") + "\n");
+    }],
+  ];
+  const l2Patch = require("./apply_l2_fresh_restore_patch");
+  const unpatchedL2 = l2Patch.revertBundle(productionBundle);
+  assert.equal(l2Patch.patchBundle(unpatchedL2), productionBundle, "L2 patch is cleanly reversible and byte-idempotent");
+  const negL2 = await runL2Escalation(unpatchedL2, { kind: "data", retryAttempt: 1, mutate: mutations[0][1] });
+  assert.equal(negL2.dispatched.length, 1, "negative control: unpatched L2 dispatches stale code after delete-dataset-tsv");
+
+  let l2Refusals = 0;
+  let l2Controls = 0;
+  for (const kind of ["data", "obs", "empty"]) {
+    for (const retryAttempt of [1, 2]) {
+      const okRes = await runL2Escalation(productionBundle, { kind, retryAttempt, mutate: null });
+      assert.equal(okRes.dispatched.length, 1, `unchanged ${kind} r${retryAttempt} dispatches L2`);
+      assert.equal(okRes.restore.ok, true, `unchanged ${kind} r${retryAttempt} succeeds`);
+      assert.equal(okRes.readiness.ready, true, `unchanged ${kind} r${retryAttempt} ready`);
+      l2Controls += 1;
+      for (const [mName, mutate] of mutations) {
+        const res = await runL2Escalation(productionBundle, { kind, retryAttempt, mutate });
+        assert.equal(res.dispatched.length, 0, `${kind} r${retryAttempt} ${mName}: must not dispatch stale L2 code`);
+        assert.equal(res.restore.ok, false, `${kind} r${retryAttempt} ${mName}: restore must fail`);
+        assert.equal(res.readiness.ready, false, `${kind} r${retryAttempt} ${mName}: must not be ready`);
+        assert.equal(res.readiness.recoveryClass, "RECOVERY_FAILED", `${kind} r${retryAttempt} ${mName}: RECOVERY_FAILED`);
+        assert.equal(res.cleaned, false, `${kind} r${retryAttempt} ${mName}: must not clean up snapshot`);
+        assert.equal(res.snapshotExists, true, `${kind} r${retryAttempt} ${mName}: snapshot preserved`);
+        l2Refusals += 1;
+      }
+    }
+  }
+  assert.equal(l2Controls, 6);
+  assert.equal(l2Refusals, 30);
+
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log("SOFTSTOP_INCOMPLETE_CHECKPOINT_PASS", JSON.stringify({ negative: "legacy dispatched exit 459 -> continuity-lost", fixed: "0 dispatches, RECOVERED_FULL", admittedOrUnknown: "0 dispatches, restore failed", complete: "restore dispatched" }));
+  console.log("SOFTSTOP_INCOMPLETE_CHECKPOINT_PASS", JSON.stringify({ negative: "legacy dispatched exit 459 -> continuity-lost", fixed: "0 dispatches, RECOVERED_FULL", admittedOrUnknown: "0 dispatches, restore failed", complete: "restore dispatched", l2Refusals, l2Controls }));
 })().catch((error) => { console.error(error); process.exit(1); });

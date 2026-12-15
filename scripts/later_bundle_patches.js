@@ -47,6 +47,7 @@ const LATER = [
   "./apply_visible_log_projection_patch",
   "./apply_terminal_run_cards_patch",
   "./apply_optional_graph_capture_patch",
+  "./apply_l2_fresh_restore_patch",
 ];
 
 function revertLaterPatches(source) {

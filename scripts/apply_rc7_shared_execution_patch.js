@@ -8,7 +8,7 @@ const target = path.join(__dirname, "..", "dist", "extension.js");
 let text = fs.readFileSync(target, "utf8");
 // Ordinary-window layers deliberately replace legacy anchors. Peel their exact
 // recorded inverses before replaying legacy maintenance, then apply them last.
-for (const name of ["./apply_optional_graph_capture_patch", "./apply_terminal_run_cards_patch", "./apply_visible_log_projection_patch", "./apply_disk_admission_patch", "./apply_native_graph_delta_patch", "./apply_cold_cancel_noop_patch", "./apply_private_environment_patch", "./apply_stata_source_path_mappings_patch", "./apply_backend_shutdown_patch", "./apply_window_session_patch"]) {
+for (const name of ["./apply_l2_fresh_restore_patch", "./apply_optional_graph_capture_patch", "./apply_terminal_run_cards_patch", "./apply_visible_log_projection_patch", "./apply_disk_admission_patch", "./apply_native_graph_delta_patch", "./apply_cold_cancel_noop_patch", "./apply_private_environment_patch", "./apply_stata_source_path_mappings_patch", "./apply_backend_shutdown_patch", "./apply_window_session_patch"]) {
   const layer = require(name);
   if (text.includes(layer.MARKER)) text = layer.revertBundle(text, { finalize: false });
 }
@@ -3498,6 +3498,7 @@ text = require("./apply_disk_admission_patch").patchBundle(text, { finalize: fal
 text = require("./apply_visible_log_projection_patch").patchBundle(text, { finalize: false });
 text = require("./apply_terminal_run_cards_patch").patchBundle(text, { finalize: false });
 text = require("./apply_optional_graph_capture_patch").patchBundle(text, { finalize: false });
+text = require("./apply_l2_fresh_restore_patch").patchBundle(text, { finalize: false });
 text = require("./finalize_bundle_identity").finalize(text).text;
 fs.writeFileSync(target, text, "utf8");
 console.log(baseAlreadyApplied ? "RC7_SHARED_EXECUTION_UPDATED" : "RC7_SHARED_EXECUTION_APPLIED", target);

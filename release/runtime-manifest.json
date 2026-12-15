@@ -11,7 +11,7 @@
       "bytes": 578
     },
     "scripts/stop_checkpoint_core.js": {
-      "sha256": "06bc2eb23732caba5587d3ce843c1d84816596331117043b446ff6c35fcb3a8a",
+      "sha256": "2deb1ffc328c576d7c4439523b42c93cd5c54ef2bbb3a18caa8d48ebe4ef5e23",
       "bytes": 77984
     },
     "scripts/static_windows_gate.js": {
@@ -111,8 +111,8 @@
       "bytes": 5178
     },
     "scripts/apply_rc7_shared_execution_patch.js": {
-      "sha256": "7967c9a44b639ade52dae31acb0b715b899ac01d65c3ddd6b640f075eecfca21",
-      "bytes": 344015
+      "sha256": "42bcad66cb6eb8f58c78556a4588dfba9222fa374c51f54f2c84160ac9b0b67c",
+      "bytes": 344138
     },
     "scripts/apply_rc64_routes_patch.js": {
       "sha256": "b01e1225f5844b632e24d616957fb9e565541345a10d6f4fbc640a4b034070b2",
@@ -139,8 +139,8 @@
       "bytes": 11107
     },
     "dist/extension.js": {
-      "sha256": "67745a4e647c2db7ecea8b09884eb5d1162582c658d5beced4235092bb5c02a4",
-      "bytes": 5712229
+      "sha256": "e711cb33d23c1a70ed59d8774a85061110b62c459fc64662bb9413163c2583d4",
+      "bytes": 5712951
     },
     "scripts/mac/png_compat_transform.js": {
       "sha256": "cdea12886a1d5bb5b4c2b3e38829de1c7e68ed70e7777e8d6e2eb02bb0ce3514",
@@ -343,7 +343,7 @@
       "bytes": 4729
     },
     "tools/verified_workbench.py": {
-      "sha256": "59c1f3d6ac908bf0385972736d0cbcd56a73524463b93e1ee75e83bcb6c9d578",
+      "sha256": "6f5b998c176f46888e412f1ab7f75d06accd608fbe57cce31666286a18656cf5",
       "bytes": 25858
     },
     "tools/workbench_platform.py": {
@@ -585,6 +585,10 @@
     "scripts/apply_optional_graph_capture_patch.js": {
       "sha256": "2dc744307e3c29763f90e810fc013a1d14cbbeb8439b569c727e65ff1411a26b",
       "bytes": 5663
+    },
+    "scripts/apply_l2_fresh_restore_patch.js": {
+      "sha256": "72c661f486a3c640ed4c95ad52ed3e7348ff90a28ff5adc3b01335dabf66e485",
+      "bytes": 3933
     }
   },
   "acceptanceStatus": "PENDING_DAILY_022_MAC_WINDOWS_REAL_AGENT",
