@@ -310,6 +310,9 @@ test('dataset.tsv captures and restores c(filename)/c(filedate)/c(changed) acros
     const pg = core.peakGateCode(snap, null, 1024 * 1024);
     assert.ok(pg.includes(String(65536 + core.DATASET_RECORD_MAX_BYTES)), 'peakGate bounds dataset.tsv overhead');
     assert.ok(pg.includes('max(c(N)*c(width), max(c(N), 1))'), 'peakGate bounds k=0 placeholder column');
+    assert.ok(pg.includes('st_local("__wb_dk_fn", st_global("c(filename)"))'), 'peakGate reads raw c(filename) via Mata');
+    assert.ok(pg.includes('using `"`macval(__wb_dk_fn)\'"\''), 'peakGate opens file via macval without $ expansion');
+    assert.ok(!pg.includes('`c(filename)\''), 'peakGate must not macro-expand c(filename)');
   }
 
   // 2. Clean, dirty, unnamed, and special-character filenames in non-default frame restore cleanly on L1 & L2 with single-line commands only.

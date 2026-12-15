@@ -11,8 +11,8 @@
       "bytes": 578
     },
     "scripts/stop_checkpoint_core.js": {
-      "sha256": "c61547c00acb3d480a01c8824c7c538405d640353a1a4f12b61a76f38a8b8365",
-      "bytes": 77641
+      "sha256": "06bc2eb23732caba5587d3ce843c1d84816596331117043b446ff6c35fcb3a8a",
+      "bytes": 77984
     },
     "scripts/static_windows_gate.js": {
       "sha256": "42f9960b8d417bd4cb2d82d9007f729ee80aabe247dfc628697f5dfa4f0ee5c8",
