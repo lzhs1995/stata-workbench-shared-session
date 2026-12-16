@@ -236,7 +236,7 @@ a GitHub fork of any of them.
 | [tmonk/mcp-stata](https://github.com/tmonk/mcp-stata) | The Stata service this project runs (`mcp-stata` 1.26.1, a private runtime copy per window); tmonk/stata-workbench runs it too |
 | [hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp) | Design comparison and early Windows comparison scripts ([early Windows tooling](docs/LEGACY_WINDOWS.md)). tmonk/stata-workbench credits portions derived from it |
 | [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one) (SAiO) | Its feature design and README structure were referenced; the Features and Architecture sections of this README follow its layout. No code was copied |
-| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR) (R · RStudio) | Cross-language paradigm inspiration (`MIT`, ★ 381): proved researchers want AI inside their own live statistical console (`.GlobalEnv`) with human-reviewed code edits. No code was copied |
+| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR) (R · RStudio) | Design reference for sharing a live statistical session. ClaudeR evaluates [synchronous R code](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/R/ui.R) in the RStudio session’s `.GlobalEnv`. No code was copied. [Package license](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/DESCRIPTION) · `MIT + file LICENSE` · ★ 381 (2026-12-08) |
 
 tmonk/stata-workbench, hanlulong/stata-mcp, SAiO and IMNMV/ClaudeR are credited in [NOTICE](NOTICE).
 
@@ -269,10 +269,13 @@ tmonk/stata-workbench, hanlulong/stata-mcp, SAiO and IMNMV/ClaudeR are credited 
 
 ### Where they differ
 
+The links follow the table columns and show each default branch at the end of 2026-12-08 in Taipei. Commit dates use UTC. [634ae2b](https://github.com/lzhs1995/stata-workbench-shared-session/commit/634ae2b41f6383264c45aa1cd93444f05e4678ad) · [d36f7be](https://github.com/tmonk/stata-workbench/commit/d36f7be03711fe47eb5c7cecc0048f0fa49ab825) · [5b053cb](https://github.com/hanlulong/stata-mcp/commit/5b053cb63e7dfaa095a495fc8fc45683530b213b) · [5153089](https://github.com/ZihaoVistonWang/stata-all-in-one/commit/51530896cdb209f2c0db657009ee1f545c21464e)
+
 | | This project | tmonk/stata-workbench | hanlulong/stata-mcp | SAiO |
 | --- | --- | --- | --- | --- |
 | License | AGPL-3.0-or-later | AGPL-3.0-or-later | MIT | MIT |
 | GitHub stars (2026-12-08) | 1 | 33 | 538 | 51 |
+| Last commit on the default branch | 2026-12-07 | 2026-05-10 | 2026-11-07 | 2026-11-27 |
 | Install | Reviewed VSIX (0.2.1 candidate, not released); earlier pre-releases on GitHub Releases | VS Code Marketplace, Open VSX | VS Code Marketplace, Open VSX, GitHub Releases | VS Code Marketplace, Open VSX, GitHub Releases |
 | Platforms (as documented) | macOS and Windows; 0.2.1 acceptance pending; Linux not verified | macOS, Windows, Linux | Windows, macOS, Linux | macOS, Windows; Linux through Remote-SSH (x86_64, Embedded Console only) |
 | Stata backend | `mcp-stata` 1.26.1, a private copy per window (`pystata`) | `mcp-stata` through `uvx` | MCP server run by the extension (needs `uv`) | Node.js worker and C++ addon that load the Stata library |
