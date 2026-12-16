@@ -221,10 +221,10 @@ Stata All in One（SAiO）面向同一群使用者：在 VS Code 裡用 Stata、
 | [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench) | 程式碼來源。本專案是它在 AGPL-3.0-or-later 下的派生發行版，不是 GitHub fork。沿用其 Stata Terminal、Data Browser 及基礎命令/設定，並在同一命名空間新增 `startSession`、`visibleBridgePort`、`minimumFreeDiskGiB`、`runtimeRoot` 與 `sourcePathMappings` |
 | [tmonk/mcp-stata](https://github.com/tmonk/mcp-stata) | 本專案執行的 Stata 服務（`mcp-stata` 1.26.1，每個視窗一份私有執行環境副本）；tmonk/stata-workbench 也使用它 |
 | [hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp) | 設計比較，以及早期 Windows 對照腳本（[早期 Windows 工具](docs/LEGACY_WINDOWS.md)）。tmonk/stata-workbench 註明其中部分內容派生自它 |
-| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR)（R · RStudio） | 跨語言範式參照（`MIT`，★ 381）：證明研究者需要 AI 直接進入同一活統計工作階段（`.GlobalEnv`）並由人審閱程式碼改動；未複製程式碼 |
+| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR)（R · RStudio） | 本專案參考了 ClaudeR 共享即時統計工作階段的設計。ClaudeR 在 RStudio 工作階段的 `.GlobalEnv` 中[同步執行 R 程式碼](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/R/ui.R)。未複製程式碼。[套件授權](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/DESCRIPTION) · `MIT + file LICENSE` · ★ 381（2026-12-08） |
 | [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one)（SAiO） | 參考其功能設計與 README 結構，未複製程式碼；本文的「功能」「架構」兩節沿用它的版式 |
 
-tmonk/stata-workbench、hanlulong/stata-mcp 和 SAiO 都在 [NOTICE](NOTICE) 裡致謝。
+tmonk/stata-workbench、hanlulong/stata-mcp、SAiO 與 IMNMV/ClaudeR 均在 [NOTICE](NOTICE) 致謝。
 
 ### 相同點
 
@@ -251,10 +251,13 @@ tmonk/stata-workbench、hanlulong/stata-mcp 和 SAiO 都在 [NOTICE](NOTICE) 裡
 
 ### 不同點
 
+以下連結依表格欄位順序列出各預設分支在臺北時間 2026-12-08 日末的提交。提交日期採 UTC。 [634ae2b](https://github.com/lzhs1995/stata-workbench-shared-session/commit/634ae2b41f6383264c45aa1cd93444f05e4678ad) · [d36f7be](https://github.com/tmonk/stata-workbench/commit/d36f7be03711fe47eb5c7cecc0048f0fa49ab825) · [5b053cb](https://github.com/hanlulong/stata-mcp/commit/5b053cb63e7dfaa095a495fc8fc45683530b213b) · [5153089](https://github.com/ZihaoVistonWang/stata-all-in-one/commit/51530896cdb209f2c0db657009ee1f545c21464e)
+
 | | 本專案 | tmonk/stata-workbench | hanlulong/stata-mcp | SAiO |
 | --- | --- | --- | --- | --- |
 | 授權條款 | AGPL-3.0-or-later | AGPL-3.0-or-later | MIT | MIT |
 | GitHub 星號（2026-12-08） | 1 | 33 | 538 | 51 |
+| 預設分支最近提交 | 2026-12-07 | 2026-05-10 | 2026-11-07 | 2026-11-27 |
 | 安裝 | 已審閱的 VSIX（0.2.1 候選版，尚未釋出）；更早的 pre-release 在 GitHub Releases | VS Code Marketplace、Open VSX | VS Code Marketplace、Open VSX、GitHub Releases | VS Code Marketplace、Open VSX、GitHub Releases |
 | 平台（依各自文件） | macOS、Windows；0.2.1 驗收未完成；Linux 未驗證 | macOS、Windows、Linux | Windows、macOS、Linux | macOS、Windows；Linux 經 Remote-SSH（x86_64，僅 Embedded Console） |
 | Stata 後端 | `mcp-stata` 1.26.1，每個視窗一份私有副本（`pystata`） | 經 `uvx` 執行 `mcp-stata` | 擴充套件啟動的 MCP 伺服器（需要 `uv`） | Node.js worker 和載入 Stata 程式庫的 C++ 外掛 |

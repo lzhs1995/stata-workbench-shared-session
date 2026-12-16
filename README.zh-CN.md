@@ -210,7 +210,7 @@ Stata All in One（SAiO）面向同一批用户：在 VS Code 里用 Stata、也
 | [tmonk/mcp-stata](https://github.com/tmonk/mcp-stata) | 本项目运行的 Stata 服务（`mcp-stata` 1.26.1，每个窗口一份私有运行时副本）；tmonk/stata-workbench 也用它 |
 | [hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp) | 设计对比，以及早期 Windows 对比脚本（[早期 Windows 工具](docs/LEGACY_WINDOWS.md)）。tmonk/stata-workbench 注明其中部分内容派生自它 |
 | [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one)（SAiO） | 参考其功能设计与 README 结构，未复制代码；本文的「功能」「架构」两节沿用它的版式 |
-| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR)（R · RStudio） | 跨语言范式参照（`MIT`，★ 381）：证明研究者需要 AI 直接进入自己正在操作的活统计会话（`.GlobalEnv`）并由人审阅代码改动；未复制代码 |
+| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR)（R · RStudio） | 本项目参考了 ClaudeR 共享实时统计会话的设计。ClaudeR 在 RStudio 会话的 `.GlobalEnv` 中[同步执行 R 代码](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/R/ui.R)。未复制代码。[软件包许可](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/DESCRIPTION) · `MIT + file LICENSE` · ★ 381（2026-12-08） |
 
 tmonk/stata-workbench、hanlulong/stata-mcp、SAiO 与 IMNMV/ClaudeR 均在 [NOTICE](NOTICE) 致谢。
 
@@ -239,10 +239,13 @@ tmonk/stata-workbench、hanlulong/stata-mcp、SAiO 与 IMNMV/ClaudeR 均在 [NOT
 
 ### 不同点
 
+以下链接按表格从左到右的顺序列出各默认分支在台北时间 2026-12-08 日末的提交。提交日期采用 UTC。 [634ae2b](https://github.com/lzhs1995/stata-workbench-shared-session/commit/634ae2b41f6383264c45aa1cd93444f05e4678ad) · [d36f7be](https://github.com/tmonk/stata-workbench/commit/d36f7be03711fe47eb5c7cecc0048f0fa49ab825) · [5b053cb](https://github.com/hanlulong/stata-mcp/commit/5b053cb63e7dfaa095a495fc8fc45683530b213b) · [5153089](https://github.com/ZihaoVistonWang/stata-all-in-one/commit/51530896cdb209f2c0db657009ee1f545c21464e)
+
 | | 本项目 | tmonk/stata-workbench | hanlulong/stata-mcp | SAiO |
 | --- | --- | --- | --- | --- |
 | 许可证 | AGPL-3.0-or-later | AGPL-3.0-or-later | MIT | MIT |
 | GitHub 星标（2026-12-08） | 1 | 33 | 538 | 51 |
+| 默认分支最近提交 | 2026-12-07 | 2026-05-10 | 2026-11-07 | 2026-11-27 |
 | 安装 | 已审阅的 VSIX（0.2.1 候选版，未发布）；更早的 pre-release 在 GitHub Releases | VS Code Marketplace、Open VSX | VS Code Marketplace、Open VSX、GitHub Releases | VS Code Marketplace、Open VSX、GitHub Releases |
 | 平台（按各自文档） | macOS、Windows；0.2.1 验收未完成；Linux 未验证 | macOS、Windows、Linux | Windows、macOS、Linux | macOS、Windows；Linux 经 Remote-SSH（x86_64，仅 Embedded Console） |
 | Stata 后端 | `mcp-stata` 1.26.1，每个窗口一份私有副本（`pystata`） | 经 `uvx` 运行 `mcp-stata` | 扩展启动的 MCP 服务器（需要 `uv`） | Node.js worker 和加载 Stata 库的 C++ 插件 |
