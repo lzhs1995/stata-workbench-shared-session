@@ -11,8 +11,8 @@
       "bytes": 578
     },
     "scripts/stop_checkpoint_core.js": {
-      "sha256": "2deb1ffc328c576d7c4439523b42c93cd5c54ef2bbb3a18caa8d48ebe4ef5e23",
-      "bytes": 77984
+      "sha256": "dfc1ee1a7a5be4c1caa92312501fc40ae31714bf05d7ed48e6d471fa8acba606",
+      "bytes": 78382
     },
     "scripts/static_windows_gate.js": {
       "sha256": "42f9960b8d417bd4cb2d82d9007f729ee80aabe247dfc628697f5dfa4f0ee5c8",
@@ -31,8 +31,8 @@
       "bytes": 97638
     },
     "scripts/mcp_stata_runtime_patch.js": {
-      "sha256": "81a6985043039bad22f7be8f9b94dbf271cf0476f79bef64077ec43f61785c5f",
-      "bytes": 76896
+      "sha256": "4af552b76f6bc42d714f56f302787b73f01d0ba1450ad1016ccafaae3cc3ae78",
+      "bytes": 77196
     },
     "scripts/manual_run_policy.js": {
       "sha256": "feaf9b71dca260f3fc2b671cf936db7cb9e7bcb1649a822b66f427fe3675a6ff",
@@ -43,8 +43,8 @@
       "bytes": 7109
     },
     "scripts/guard_wiring_rc713.js": {
-      "sha256": "d5ff5bbe15b7a57592943c48e67bb2f4eef9d3abc52854fb919a1ab0874e31ac",
-      "bytes": 25939
+      "sha256": "282eb105316a22098e80f9cc2e2a6f96440482978fcb66311fba46cf8c5f7166",
+      "bytes": 26031
     },
     "scripts/guard_scope_gate.js": {
       "sha256": "ad6b602dbc09a34d4cb9c4120eaabc7f4f49282a8db03cca58a75acea7839816",
@@ -83,8 +83,8 @@
       "bytes": 35993
     },
     "scripts/darwin_compat_adapter.js": {
-      "sha256": "6273a064ee4b80199972072849c64c00ecf7b8b187b651469d7e3504c786828c",
-      "bytes": 6037
+      "sha256": "2b5543df3d6204cb31a6e5c71ed7629c1d5688fcaf9844c80acfeb93aabc9dc1",
+      "bytes": 6111
     },
     "scripts/control_plane_core.js": {
       "sha256": "319727d6340fd9faf708675a4b57a7c9e5fa23445a17a87702b9bf6321dee0e5",
@@ -111,8 +111,8 @@
       "bytes": 5178
     },
     "scripts/apply_rc7_shared_execution_patch.js": {
-      "sha256": "42bcad66cb6eb8f58c78556a4588dfba9222fa374c51f54f2c84160ac9b0b67c",
-      "bytes": 344138
+      "sha256": "27d8cd109fe69596de6ef90cd565d4c6068f0b9a9084b7f40f9adde1d1d1bdb2",
+      "bytes": 344279
     },
     "scripts/apply_rc64_routes_patch.js": {
       "sha256": "b01e1225f5844b632e24d616957fb9e565541345a10d6f4fbc640a4b034070b2",
@@ -139,12 +139,12 @@
       "bytes": 11107
     },
     "dist/extension.js": {
-      "sha256": "e711cb33d23c1a70ed59d8774a85061110b62c459fc64662bb9413163c2583d4",
-      "bytes": 5712951
+      "sha256": "070d585a53f9d4f83ed4acbcfcffc24d5e9cc919133c52ee8515e4181aeb9719",
+      "bytes": 5714265
     },
     "scripts/mac/png_compat_transform.js": {
-      "sha256": "cdea12886a1d5bb5b4c2b3e38829de1c7e68ed70e7777e8d6e2eb02bb0ce3514",
-      "bytes": 27816
+      "sha256": "e9a77eaa6264ea8f0cea10c8320de1df4c0b60c218a1480e24f545f993b183f7",
+      "bytes": 29695
     },
     "dist/ui-shared/mark.min.js": {
       "sha256": "21d62e1053f7589fe6365cccd7c636d1781abf7879a605d8ce5f1f5b81a7b8fa",
@@ -343,7 +343,7 @@
       "bytes": 4729
     },
     "tools/verified_workbench.py": {
-      "sha256": "6f5b998c176f46888e412f1ab7f75d06accd608fbe57cce31666286a18656cf5",
+      "sha256": "8f5756844e3a5bf16c3d6b2027eb377552f2433c34b191b7e01b1460c2aee4a2",
       "bytes": 25858
     },
     "tools/workbench_platform.py": {
@@ -419,8 +419,8 @@
       "bytes": 4239
     },
     "scripts/edit_proposal_core.js": {
-      "sha256": "393ccbb32467b6b98df0ba57250e1268be65f40a3b7ea13c229387268884418d",
-      "bytes": 10084
+      "sha256": "43180aaf7e8efc51c71c15d4a13be177955b5f4dac96468a9383b890c502d61c",
+      "bytes": 10129
     },
     "scripts/apply_restore_readiness_patch.js": {
       "sha256": "a5d42211ea04c39f38bd0f2306fddad03ceaae74afebbe9b47cbf74fa8cfa1b5",
@@ -499,8 +499,8 @@
       "bytes": 12101
     },
     "scripts/agent_edit_vscode.js": {
-      "sha256": "6f8dd857b3cd2abbebf0b32dcf331e96f897aa3832ccf1ec8a2d81339b9b962c",
-      "bytes": 8615
+      "sha256": "4561962722c232c81fab723645bc2b9b430d9d2e7a5f1879ee5fd3a4f76ee760",
+      "bytes": 9008
     },
     "scripts/apply_stata_source_path_mappings_patch.js": {
       "sha256": "698612473a597a2e12ef245f8de89c4261319ed1ef3e4c74cd56f1b681124abd",
@@ -523,8 +523,8 @@
       "bytes": 9552
     },
     "scripts/check_release.js": {
-      "sha256": "be6dd881a92d84024881c860512cbc2d636be8c7d8e65f9b3ef5d8d2433fd08e",
-      "bytes": 3256
+      "sha256": "bea49e1c0f966cbdf4f0bed92d35ce171d19371974e2cf7b288aae1c735088b7",
+      "bytes": 3467
     },
     "scripts/native_close_evidence.js": {
       "sha256": "b6e91a84d279f5b5d74be92021e9e5d546775c89d6dd46fcc8a5033b894638f6",
@@ -589,6 +589,18 @@
     "scripts/apply_l2_fresh_restore_patch.js": {
       "sha256": "72c661f486a3c640ed4c95ad52ed3e7348ff90a28ff5adc3b01335dabf66e485",
       "bytes": 3933
+    },
+    "scripts/apply_exact_marker_fast_release_patch.js": {
+      "sha256": "15fa5401aae90be52317acb4ce9ec858f4096693765d0ce815957d50ccf09929",
+      "bytes": 3118
+    },
+    "scripts/stata_stream_newline_patch.js": {
+      "sha256": "daa2fbdc2ea2856584c4b53ad210e23e564de5ccc6f82b9708deaccf80b23d13",
+      "bytes": 1814
+    },
+    "scripts/later_bundle_patches.js": {
+      "sha256": "9a400f7403b162c2c89a81942ebb322965a226f61ec6a12304c2e20b00bdf9d2",
+      "bytes": 2584
     }
   },
   "acceptanceStatus": "PENDING_DAILY_022_MAC_WINDOWS_REAL_AGENT",

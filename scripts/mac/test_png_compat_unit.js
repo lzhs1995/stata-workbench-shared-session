@@ -25,6 +25,27 @@ function check(name, fn) {
   }
 }
 
+check("named exports restore the previous graph only after successful display", () => {
+  for (const fmt of ["png", "svg", "pdf"]) {
+    const src = `quietly graph export "out.${fmt}", name(g1) replace\n`;
+    const { code, ok } = transformDoSource(src, { platform: "darwin" });
+    assert.ok(ok, code);
+    assert.match(code, /local __wb_prev_g = c\(curgraph\)\ncapture quietly graph export .*name\(g1\)/);
+    assert.match(code, /if `__wb_exp_rc' == 693 \{[\s\S]+graph display g1\s+if _rc == 0 \{\s+capture quietly graph export [^\n]+\n\s+local __wb_exp_rc = _rc\s+if .*graph display `__wb_prev_g'/);
+    assert.ok(!code.split("graph export ")[2].split("\n")[0].includes("name("));
+    assert.ok(code.includes("if `__wb_exp_rc' != 0 exit `__wb_exp_rc'"));
+    assert.deepEqual(findResidualRasterExports(code), []);
+    assert.equal(transformDoSource(code, { platform: "darwin" }).code, code);
+  }
+});
+
+check("missing named graph keeps the native failure and skips conversion", () => {
+  const { code } = transformDoSource('capture graph export "g.png", name(missing) replace', { platform: "darwin" });
+  assert.match(code, /graph display missing\s+if _rc == 0 \{/);
+  assert.match(code, /if `__wb_exp_rc' == 0 \{[\s\S]+shell \/bin\/sh/);
+  assert.ok(code.endsWith("capture error `__wb_exp_rc'"));
+});
+
 check("non-darwin no-op", () => {
   const src = fs.readFileSync(path.join(fixtures, "simple_png_export.do"), "utf8");
   const r = transformDoSource(src, { platform: "win32" });

@@ -82,6 +82,10 @@ try {
 } finally {
   for (const name of ioMethods) fs[name] = originalIo[name];
 }
+const streamLegacy = fs.readFileSync(path.join(__dirname, "../tests/fixtures/stata_stream_smcl.legacy.py"), "utf8");
+const readerSnippet = streamLegacy.slice(streamLegacy.indexOf("            def _read_content()"),
+  streamLegacy.indexOf("                if chunk:", streamLegacy.indexOf("            def _read_content()")));
+const trimSnippet = String.raw`        content = content.lstrip("\r\n")`;
 const streamStateFixture = fs.readFileSync(path.join(__dirname,
   "../tests/fixtures/stata_streaming_blocking.original.py"), "utf8")
   + "    def _resolve_do_file_path(self):\n        pass\n"
@@ -179,6 +183,7 @@ try {
       runtimePatch.ORIGINAL_STATA_BREAK_REQUEST,
       ...graphNameBoundary.BLOCKS.map(block => block.original),
       preflightTimeout.ORIGINAL,
+      trimSnippet, readerSnippet,
       streamStateFixture,
       graphTaskDrain.ORIGINAL_POLL,
       graphTaskDrain.ORIGINAL_EXIT,
@@ -652,6 +657,7 @@ try {
       runtimePatch.PATCHED_STATA_BREAK_REQUEST,
       ...graphNameBoundary.BLOCKS.map(block => block.original),
       preflightTimeout.ORIGINAL,
+      trimSnippet, readerSnippet,
       streamStateFixture,
       graphTaskDrain.ORIGINAL_POLL,
       graphTaskDrain.ORIGINAL_EXIT,
@@ -685,6 +691,7 @@ try {
       runtimePatch.PATCHED_STATA_BREAK_REQUEST,
       ...graphNameBoundary.BLOCKS.map(block => block.original),
       preflightTimeout.ORIGINAL,
+      trimSnippet, readerSnippet,
       streamStateFixture,
       graphTaskDrain.ORIGINAL_POLL,
       graphTaskDrain.ORIGINAL_EXIT,
@@ -718,6 +725,7 @@ try {
       runtimePatch.PATCHED_STATA_BREAK_REQUEST,
       ...graphNameBoundary.BLOCKS.map(block => block.original),
       preflightTimeout.ORIGINAL,
+      trimSnippet, readerSnippet,
       streamStateFixture,
       graphTaskDrain.ORIGINAL_POLL,
       graphTaskDrain.ORIGINAL_EXIT,
@@ -836,7 +844,11 @@ try {
     runtimePatch.PATCHED_STREAM_NOTIFY, runtimePatch.PATCHED_FINAL_STREAM_NOTIFY,
     runtimePatch.PATCHED_STREAM_TAIL_SIGNATURE, runtimePatch.PATCHED_POST_DONE_DRAIN].join("\n");
   assert.equal(firstClientRawText.split(streamFragments).length - 1, 1);
-  const deployedComposition = firstClientRawText.replace(streamFragments, () => legacyStream);
+  // The real method contains the reader omitted from the old synthetic fragments.
+  const patchedReader = require("./stata_stream_newline_patch").patchClient("\n" + readerSnippet + "\n" + trimSnippet + "\n");
+  const readerOnly = patchedReader.slice(1, patchedReader.indexOf("\n        if strip_leading_boilerplate:"));
+  assert.ok(firstClientRawText.includes(readerOnly));
+  const deployedComposition = firstClientRawText.replace(readerOnly, "").replace(streamFragments, () => legacyStream);
   fs.writeFileSync(serverPath, firstServerText);
   fs.writeFileSync(graphDetectorPath, firstGraphDetectorText);
   fs.writeFileSync(sessionPath, firstSessionText);

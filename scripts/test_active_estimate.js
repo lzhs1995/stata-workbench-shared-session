@@ -78,6 +78,16 @@ test('named active estimate restored after all other registered models', t => {
   const { snap, finish } = fixture(t, 'cmd', true);
   finish();
   const code = core.restoreCode(snap);
+  const discard = code.indexOf("\ndiscard\n");
+  const load = code.indexOf('use "' + snap.path + '", clear');
+  const frame = code.indexOf("assert(st_framecurrent()");
+  assert.ok(frame >= 0 && frame < discard);
+  assert.ok(discard > 0 && discard < code.indexOf("frame create `__wb_am_frame'") && discard < load);
+  assert.ok(!code.slice(load).includes("\ndiscard\n"));
+  for (const name of ['saved_a', 'saved_b']) {
+    const restore = code.indexOf('estimates esample: if _est_' + name);
+    assert.ok(load < restore && restore < code.indexOf('estimates store ' + name));
+  }
   const active = code.search(/estimates\s+use[^\n]*active\.ster/);
   for (const name of ['saved_a', 'saved_b']) {
     const index = code.indexOf('estimate_' + name + '.ster');

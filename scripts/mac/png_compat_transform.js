@@ -233,11 +233,12 @@ function matchGraphExport(stmt) {
 
   const asM = optStr.match(/\bas\s*\(\s*(png|jpg|jpeg|svg|pdf)\s*\)/i);
   const asFmt = asM ? asM[1].toLowerCase() : null;
-  if (asFmt === "svg" || asFmt === "pdf") return null;
-
-  const isRaster =
-    (asFmt && ["png", "jpg", "jpeg"].includes(asFmt)) || RASTER_EXT_RE.test(pathTok.pathInner);
-  if (!isRaster) return null;
+  // prepareExecutionCode hides dynamic name() behind a local option macro.
+  const nameM = optStr.match(/(?:\bname|`[A-Za-z0-9_]*__ws_nopt_[0-9a-f]+')\s*\(\s*([^)]*)\)/i);
+  const vector = asFmt ? ["svg", "pdf"].includes(asFmt) : /\.(svg|pdf)$/i.test(pathTok.pathInner);
+  if (vector && (!nameM || /\/\/ WB_NAMED_EXPORT\s*$/.test(stmt))) return null;
+  if (!vector && !asFmt && !RASTER_EXT_RE.test(pathTok.pathInner)) return null;
+  if (nameM && !nameM[1].trim()) return { unsupported: true, reason: "empty_graph_name", statement: cleaned };
 
   if (hasUnsafePathForm(pathTok.pathInner)) {
     return { unsupported: true, reason: "unsafe_path_form", statement: cleaned.slice(0, 200) };
@@ -245,8 +246,6 @@ function matchGraphExport(stmt) {
 
   const widthM = optStr.match(/\bwidth\s*\(\s*(\d+)\s*\)/i);
   const heightM = optStr.match(/\bheight\s*\(\s*(\d+)\s*\)/i);
-  // name(...) may contain macros — capture balanced-ish until ) 
-  const nameM = optStr.match(/\bname\s*\(\s*([^)]*)\)/i);
   const replace = /\breplace\b/i.test(optStr);
 
   return {
@@ -260,13 +259,15 @@ function matchGraphExport(stmt) {
     height: heightM ? parseInt(heightM[1], 10) : null,
     name: nameM ? nameM[1].trim() : null,
     replace,
+    vector,
+    nameOption: nameM && nameM[0],
     asFmt: asFmt || extOf(pathTok.pathInner),
     statement: cleaned,
   };
 }
 
 function extOf(p) {
-  const m = String(p).toLowerCase().match(/\.(png|jpg|jpeg)$/);
+  const m = String(p).toLowerCase().match(/\.(png|jpg|jpeg|svg|pdf)$/);
   return m ? m[1] : "png";
 }
 
@@ -395,14 +396,44 @@ function buildDocumentSaveReplacement(info, helperScript) {
 /**
  * Build Stata block: SVG export + sh helper + confirm + erase-on-success.
  */
+function namedExport(info, target, options, convert = []) {
+  const capture = /\bcapture\b/i.test(info.prefix);
+  const prefix = /\bnoisily\b/i.test(info.prefix) ? "capture noisily" : "capture quietly";
+  const rest = options.replace(info.nameOption, "").trim();
+  const lines = [
+    "local __wb_prev_g = c(curgraph)",
+    `${prefix} graph export ${target}, ${options} // WB_NAMED_EXPORT`,
+    "local __wb_exp_rc = _rc",
+    "if `__wb_exp_rc' == 693 {",
+    // Never let an empty macro select the current graph on the fallback path.
+    `    if "${info.name}" != "" {`,
+    `        capture quietly graph display ${info.name}`,
+    "        if _rc == 0 {",
+    `            ${prefix} graph export ${target}${rest ? ", " + rest : ""}`,
+    "            local __wb_exp_rc = _rc",
+    "            if \"`__wb_prev_g'\" != \"\" capture quietly graph display `__wb_prev_g'",
+    "        }",
+    "    }",
+    "}",
+  ];
+  if (convert.length) {
+    // Failed exports must not feed a stale intermediate to the raster helper.
+    lines.push("if `__wb_exp_rc' == 0 {", "    capture noisily {", ...convert,
+      "    }", "    local __wb_exp_rc = _rc", "}");
+  }
+  lines.push(capture ? "capture error `__wb_exp_rc'" : "if `__wb_exp_rc' != 0 exit `__wb_exp_rc'");
+  return lines.join("\n");
+}
+
 function buildReplacement(info, helperScript) {
+  if (info.vector) return namedExport(info, info.quotedPath, info.optStr);
   const svgInner = pathInnerToSvg(info.pathInner);
   const qOut = rewrapPath(info.pathKind, info.pathInner);
   const qSvg = rewrapPath(info.pathKind, svgInner);
   const qMarker = rewrapPath(info.pathKind, info.pathInner + ".__pngcompat_ok");
   const fmt = info.asFmt === "jpg" || info.asFmt === "jpeg" ? "jpeg" : "png";
   const width = info.width || 1200;
-  const nameOpt = info.name ? ` name(${info.name})` : "";
+  const nameOpt = info.name ? ` ${info.nameOption}` : "";
   // always replace on temp svg; respect original replace on final only via helper overwrite
   const exportLine = `${info.prefix}graph export ${qSvg}, as(svg)${nameOpt} replace`;
   const helper = quoteSh(helperScript);
@@ -435,11 +466,9 @@ function buildReplacement(info, helperScript) {
 
   return [
     `* PNG_COMPAT_DARWIN raster->svg+sips (temp copy only)`,
-    exportLine,
-    confSvg,
-    shellLine,
-    confOut,
-    cleanup,
+    ...(info.name
+      ? [namedExport(info, qSvg, `as(svg)${nameOpt} replace`, [confSvg, shellLine, confOut, cleanup])]
+      : [exportLine, confSvg, shellLine, confOut, cleanup]),
   ].join("\n");
 }
 
@@ -569,6 +598,8 @@ function transformDoSource(source, options = {}) {
         residuals: findResidualRasterExports(source),
       };
     }
+    // Leave vector exports in semicolon-delimited source in native syntax.
+    if (info.vector && hasDelimitSemicolon(source)) continue;
     const block = buildReplacement(info, helperScript);
     replacements.push({
       startLine: st.startLine,

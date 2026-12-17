@@ -7,6 +7,19 @@ const os = require("os");
 const path = require("path");
 const adapter = require("./darwin_compat_adapter");
 
+for (const fmt of ["png", "jpg", "svg", "pdf"]) {
+  const input = ["foreach g in g1 g2 {",
+    `capture noisily graph export "\`g'.${fmt}", name(\`g') as(${fmt}) replace`,
+    "local native_rc = _rc", "}"].join("\n");
+  const { code, darwinDiagnostics } = adapter.prepareVisibleExecution(input, { platform: "darwin" });
+  assert.equal(darwinDiagnostics.ok, true, code);
+  assert.equal(darwinDiagnostics.runs[0].namedGraphExports, 1);
+  assert.match(code, /capture noisily graph export .*`__ws_nopt_[a-f0-9]+'\(`g'\)/);
+  assert.match(code, /capture quietly graph display `g'\s+if _rc == 0 \{/);
+  assert.match(code, /capture error `__wb_exp_rc'\s+local native_rc = _rc/);
+  assert.equal(code.includes("png_compat_sips.sh"), ["png", "jpg"].includes(fmt));
+}
+
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "darwin-ref-compat-"));
 const nested = path.join(root, "activated.do");
 const source = [

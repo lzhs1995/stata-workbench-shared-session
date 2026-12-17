@@ -67,13 +67,13 @@ const POLICY_TABLE = [
     ord: 2, id: "softstop-hard-restore", mode: "wrap", policy: "RECOVERY", runId: "\"soft-stop-hard-restore-\"+String(__runId||Date.now())",
     anchor:
       "_reconnectAttempt.error);let __retryAttempt=await Promise.race([Promise.resolve(",
-    finalAnchor: "extendRecoveryLimit(\"soft-stop-hard-restore-\"+String(__runId),__codexL2RestoreMs)}catch{}let __retryAttempt=await Promise.race([Promise.resolve(",
+    finalAnchor: "extendRecoveryLimit(\"soft-stop-hard-restore-\"+String(__runId),__codexL2RestoreMs)}catch{}let __retryAttempt=await Promise.race([Promise.resolve((__codexL2RestoreCode=__codexL2FreshRestore(),",
   },
   {
     ord: 3, id: "softstop-hard-restore-retry", mode: "wrap", policy: "RECOVERY", runId: "\"soft-stop-hard-restore-retry-\"+String(__runId||Date.now())",
     anchor:
       "or(__reconnectAttempt.error);__retryAttempt=await Promise.race([Promise.resolve(",
-    finalAnchor: "extendRecoveryLimit(\"soft-stop-hard-restore-retry-\"+String(__runId),__codexL2RestoreMs)}catch{}__retryAttempt=await Promise.race([Promise.resolve(",
+    finalAnchor: "extendRecoveryLimit(\"soft-stop-hard-restore-retry-\"+String(__runId),__codexL2RestoreMs)}catch{}__retryAttempt=await Promise.race([Promise.resolve((__codexL2RestoreCode=__codexL2FreshRestore(),",
   },
   {
     ord: 4, id: "softstop-quiescence", mode: "wrap", policy: "SHORT_INTERNAL", runId: "\"soft-stop-quiescence-\"+String(__runId||Date.now())",

@@ -48,6 +48,7 @@ const LATER = [
   "./apply_terminal_run_cards_patch",
   "./apply_optional_graph_capture_patch",
   "./apply_l2_fresh_restore_patch",
+  "./apply_exact_marker_fast_release_patch",
 ];
 
 function revertLaterPatches(source) {

@@ -27,6 +27,7 @@ const helpStatePatch = require("./stata_help_state_patch");
 const sessionHealthPatch = require("./stata_session_health_patch");
 const logQueryPatch = require("./stata_log_query_patch");
 const graphNameBoundaryPatch = require("./stata_graph_name_boundary_patch");
+const streamNewline = require("./stata_stream_newline_patch");
 const preflightTimeoutPatch = require("./stata_preflight_timeout_patch");
 const taskDoneRcPatch = require("./stata_task_done_rc_patch");
 
@@ -1589,6 +1590,12 @@ function patchRuntime(options = {}) {
   } catch (error) {
     return { ok: false, status: "unsupported-source", component: "client",
       anchor: "preflight-timeout", error: error.message, ...located };
+  }
+  try {
+    patchedClient = streamNewline.patchClient(patchedClient);
+  } catch (error) {
+    return { ok: false, status: "unsupported-source", component: "client",
+      anchor: "stream-newline", error: error.message, ...located };
   }
   // Check the final composition, after every subsidiary transform. A later
   // patch must not leave the completion drain without its local state.

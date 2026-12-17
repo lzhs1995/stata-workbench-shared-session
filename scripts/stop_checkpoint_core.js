@@ -273,9 +273,7 @@ function activeCapture(snapshot, paths, q) {
 }
 
 function activePreflight(record, paths, q, datasetOnly) {
-  const lines = [
-    'mata: assert(st_framecurrent() == base64decode("' + record.frame + '"))',
-  ];
+  const lines = [];
   if (record.masked && !datasetOnly) lines.push(
     'tempname __wb_am_frame',
     'frame create `__wb_am_frame\'',
@@ -558,11 +556,15 @@ function peakGateCode(snapshot, stataString, budgetBytes) {
     "                if `__wb_dk_hasfn' {",
     '                    mata: st_local("__wb_dk_isurl", strofreal(regexm(st_global("c(filename)"), "^[A-Za-z][A-Za-z0-9+.-]*://")))',
     "                    if `__wb_dk_isurl' error 601",
-    '                    file open `__wb_dk_fh\' using `"`macval(__wb_dk_fn)\'"\', read binary',
-    "                    file seek `__wb_dk_fh' eof",
-    "                    file seek `__wb_dk_fh' query",
-    "                    if scalar(`__wb_dk_orig') < . scalar `__wb_dk_orig' = max(scalar(`__wb_dk_orig'), r(loc) + 1048576)",
-    "                    file close `__wb_dk_fh'",
+    // A relative c(filename) can stop resolving after changing cwd.
+    // Only raise the memory estimate when we can open the local file.
+    '                    capture file open `__wb_dk_fh\' using `"`macval(__wb_dk_fn)\'"\', read binary',
+    "                    if _rc == 0 {",
+    "                        file seek `__wb_dk_fh' eof",
+    "                        file seek `__wb_dk_fh' query",
+    "                        if scalar(`__wb_dk_orig') < . scalar `__wb_dk_orig' = max(scalar(`__wb_dk_orig'), r(loc) + 1048576)",
+    "                        file close `__wb_dk_fh'",
+    "                    }",
     "                }",
     "            }",
     "            scalar `__wb_dk_peak' = scalar(`__wb_dk_peak') + scalar(`__wb_dk_orig')",
@@ -1169,13 +1171,26 @@ function restoreCode(snapshot, stataString, options = {}) {
   }
   const lines = [
     ...globalLines.preflight,
+    // Reject a changed frame before discard can clear another frame's estimates.
+    `mata: assert(st_framecurrent() == base64decode("${active.frame}"))`,
     `mata: st_local("__wb_ds_fn", base64decode("${dataset.filename}"))`,
     `mata: st_local("__wb_ds_fd", base64decode("${dataset.filedate}"))`,
+  ];
+  // R16J116: a drained cancellation in native graphics left a broken axis/view
+  // class cache (Super invalid member variable identifier). Dropping graph names
+  // cannot reset that cache. Stata's supported discard resets it, but also clears
+  // estimates/graphs, so run it once BEFORE reconstructing all saved components.
+  // Running discard after use deletes the saved _est_* sample columns.
+  // Never apply it to dataset-only recovery or an unsaved user .Graph instance.
+  if (!datasetOnly && (defaultGraphObjectPreexisting === 0 || graphNames.includes("Graph"))) {
+    lines.push("discard");
+  }
+  lines.push(
     ...activePreflight(active, paths, q, datasetOnly),
     ready.kind === "data"
       ? `use "${q(snapshot.path)}", clear`
-      : "clear",
-  ];
+      : "clear"
+  );
   // No variables but N observations: the saved file only holds a placeholder
   // column, so rebuild the exact N instead of loading it.
   if (ready.kind === "obs") lines.push(`set obs ${ready.obs}`);
@@ -1189,14 +1204,6 @@ function restoreCode(snapshot, stataString, options = {}) {
     "global S_FNDATE : copy local __wb_ds_fd",
     "mata: st_updata(1)"
   );
-  // R16J116: a drained cancellation in native graphics left a broken axis/view
-  // class cache (Super invalid member variable identifier). Dropping graph names
-  // cannot reset that cache. Stata's supported discard resets it, but also clears
-  // estimates/graphs, so run it once BEFORE reconstructing all saved components.
-  // Never apply it to dataset-only recovery or an unsaved user .Graph instance.
-  if (!datasetOnly && (defaultGraphObjectPreexisting === 0 || graphNames.includes("Graph"))) {
-    lines.push("discard");
-  }
   lines.push("local __codex_restore_rc = 0");
   // estimates use clears estimates_use_cleanup. Restore globals after the final load.
   // An interrupted unnamed graph can leave a non-graph top-level `.Graph`

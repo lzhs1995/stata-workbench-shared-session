@@ -192,6 +192,21 @@ async function gateText() {
     assert.equal(C.atomicCheckpointCode(snapshot, q), C.atomicCheckpointCode(snapshot, q, {}), "no budget: unchanged");
     assert.ok(!C.atomicCheckpointCode(snapshot, q).includes("__wb_disk_go"));
   });
+  await t("G.2b a missing relative file in the next cwd keeps the calibrated peak", () => {
+    const dir = freshDir("changed-cwd");
+    assert.equal(fs.existsSync(path.join(dir, "s3_base.dta")), false);
+    const code = C.peakGateCode(snapshot, q, 13 * GB);
+    const at = code.indexOf("capture file open `__wb_dk_fh'");
+    assert.ok(at > 0 && code.slice(0, at).includes("if `__wb_dk_isurl' error 601"));
+    const branch = code.slice(at, code.indexOf("\n                    }", at));
+    assert.match(branch, /read binary\n +if _rc == 0 \{\n +file seek/);
+    assert.match(branch, /r\(loc\) \+ 1048576\)\n +file close/);
+    assert.match(code.slice(at + branch.length), /scalar\(`__wb_dk_peak'\) \+ scalar\(`__wb_dk_orig'\)/);
+    assert.ok(code.includes("< 13000000000 local __wb_disk_go = 1"));
+    const decision = D.decide({ samples: [33 * GB, 33 * GB], peak: 5 * GB, route: "agent" });
+    assert.equal(decision.dispatch, true);
+    assert.equal(decision.checkpoint, "write");
+  });
   await t("G.3 the record parser accepts only this checkpoint's well-formed record", () => {
     const write = (text) => fs.writeFileSync(snapshot.peakPath, text);
     const nonce = snapshot.checkpointNonce;

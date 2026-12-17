@@ -207,3 +207,23 @@ test("Public document-state route returns HTTP200 for mismatched drive case", as
   assert.equal(response.body.document.sha256, f.request.expectedSha256);
   assert.equal(f.uiCalls(), 0);
 });
+
+for (const platform of ["darwin", "win32"]) {
+  test(platform + " canonical request under a symlink workspace reuses the editor", async () => {
+    const f = fixture(platform);
+    const alias = f.paths.join(f.paths.dirname(f.logicalRoot), "tmp");
+    fs.symlinkSync(f.physical(f.logicalRoot), f.physical(alias), "junction");
+    f.workspace.workspaceFolders[0].uri.fsPath = alias;
+    f.doc.uri.fsPath = f.paths.join(alias, "source.do");
+    f.workspace.openTextDocument = async () => assert.fail("duplicate document");
+    assert.equal((await f.api.documentState(f.request)).sha256, f.request.expectedSha256);
+    const outside = f.paths.join(f.paths.dirname(f.logicalRoot), "outside.do");
+    fs.symlinkSync(f.physical(f.file), f.physical(outside));
+    await assert.rejects(f.api.documentState({ ...f.request, path: outside }), /OUTSIDE_WORKSPACE/);
+    const blocked = await f.api.gate.propose({ ...f.request, path: outside }, async () => assert.fail());
+    assert.equal(blocked.reasonCode, "OUTSIDE_WORKSPACE");
+    const accepted = await f.api.gate.propose({ ...f.request, proposalId: "canonical" }, async () => ({ status: "accepted" }));
+    assert.equal(accepted.status, "accepted");
+    assert.equal(fs.readFileSync(f.physical(f.file), "utf8"), f.content);
+  });
+}

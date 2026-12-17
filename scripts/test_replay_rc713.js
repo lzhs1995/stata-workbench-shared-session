@@ -84,7 +84,7 @@ function makeReplayTree(opts) {
  *   3. 成功路径也要查 stderr（旧版只在失败时看，报告却声称查了 stdout/stderr）。
  *
  * @param {string} root 临时树根
- * @param {{allowFailure?:boolean}} opts allowFailure=true 时非零退出不抛，交调用方断言
+ * @param {{allowFailure?:boolean, withoutNodePath?:boolean}} opts allowFailure=true 时非零退出不抛，交调用方断言
  *        （给"缺依赖必须被发现且真 dist 不变"的负例用）
  */
 function runPatchInTree(root, opts) {
@@ -97,7 +97,9 @@ function runPatchInTree(root, opts) {
 
   // 不用 execFileSync 的「抛异常」当控制流：spawnSync 把状态/输出一并给回来。
   const cp = spawnSync(process.execPath, [script],
-    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+      // A.5 must not find acorn via the parent process's shared dependencies.
+      env: o.withoutNodePath ? { ...process.env, NODE_PATH: "" } : process.env });
 
   const stdout = cp.stdout || "";
   const stderr = cp.stderr || "";
@@ -214,7 +216,7 @@ function main() {
     fs.copyFileSync(BASELINE, path.join(root, "dist", "extension.js")); // 故意不建 node_modules
 
     // allowFailure：让结果回到手里，才能逐项断言，而不是被异常带走
-    const r = runPatchInTree(root, { allowFailure: true });
+    const r = runPatchInTree(root, { allowFailure: true, withoutNodePath: true });
     assert.notStrictEqual(r.status, 0, "缺 acorn 竟然退出码 0 —— 失败没被识别（假 PASS 复发）");
     assert.ok(/Cannot find module|MODULE_NOT_FOUND/.test(r.stderr + r.stdout),
       "没看到缺模块证据，负例样本失效：status=" + r.status + " stderr=" + r.stderr.slice(0, 200));
@@ -227,7 +229,7 @@ function main() {
 
     // 并且默认模式（allowFailure 省略）必须把这次失败**抛出来**：
     // 这条正是"第一次假 PASS"不可能再悄悄发生的保证。
-    assert.throws(() => runPatchInTree(root), /补丁在临时树中失败/,
+    assert.throws(() => runPatchInTree(root, { withoutNodePath: true }), /补丁在临时树中失败/,
       "默认模式没有对失败抛错 —— 又会被当成功");
   });
 

@@ -55,6 +55,7 @@ function prepareVisibleExecution(source, options = {}) {
         ok: !!result.ok,
         applied: !!result.transformed,
         replacements: replacements.length,
+        namedGraphExports: replacements.filter(item => item.name).length,
         documentImages: replacements.filter((item) => item.kind === "document-image").length,
         documentSaves: replacements.filter((item) => item.kind === "document-save").length,
         reason: result.reason || result.note || null,

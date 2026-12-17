@@ -12,14 +12,16 @@ function createAgentApi(vscode, options) {
     provideTextDocumentContent(uri) { return previews.get(uri.toString()) ?? "This proposal has expired."; },
   });
   options.subscriptions?.push(provider);
+  const documentPath = value => {
+    let resolved = path.resolve(value);
+    try { resolved = fs.realpathSync(resolved); } catch { /* Unsaved or removed document. */ }
+    // VS Code can lowercase a Windows drive letter. Keep all other casing
+    // exact, including POSIX paths and case-sensitive Windows directories.
+    return process.platform === "win32" ? resolved.replace(/^[A-Z]:/, drive => drive.toLowerCase()) : resolved;
+  };
   function inspect(file) {
-    const documentPath = value => {
-      const resolved = path.resolve(value);
-      // VS Code can lowercase a Windows drive letter. Keep all other casing
-      // exact, including POSIX paths and case-sensitive Windows directories.
-      return process.platform === "win32" ? resolved.replace(/^[A-Z]:/, drive => drive.toLowerCase()) : resolved;
-    };
-    const candidates = vscode.workspace.textDocuments.filter(d => d.uri.scheme === "file" && documentPath(d.uri.fsPath) === documentPath(file));
+    const target = documentPath(file);
+    const candidates = vscode.workspace.textDocuments.filter(d => d.uri.scheme === "file" && documentPath(d.uri.fsPath) === target);
     // Equivalent document objects must not hide a dirty buffer behind the first match.
     if (candidates.length !== 1) throw new Error("EDITOR_DOCUMENT_UNAVAILABLE");
     const doc = candidates[0];
@@ -45,8 +47,12 @@ function createAgentApi(vscode, options) {
     // Do not open a document outside the receiving window, including symlink escapes.
     const file = path.resolve(request.path), real = fs.realpathSync(file);
     const roots = vscode.workspace.workspaceFolders || [];
-    if (!roots.some(f => f.uri.scheme === "file" && within(path.resolve(f.uri.fsPath), file) && within(fs.realpathSync(f.uri.fsPath), real))) throw new Error("OUTSIDE_WORKSPACE");
-    await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+    if (!roots.some(f => f.uri.scheme === "file" && (within(path.resolve(f.uri.fsPath), file) || file === real) && within(fs.realpathSync(f.uri.fsPath), real))) throw new Error("OUTSIDE_WORKSPACE");
+    // Reuse an open logical alias to avoid creating a second buffer.
+    const target = documentPath(file);
+    const open = vscode.workspace.textDocuments.some(d =>
+      d.uri.scheme === "file" && !d.isClosed && documentPath(d.uri.fsPath) === target);
+    if (!open) await vscode.workspace.openTextDocument(vscode.Uri.file(file));
     const state = inspect(file);
     if (state.closing || state.sessionId !== request.sessionId || state.generation !== request.generation) throw new Error("SESSION_CHANGED");
     return { path: file, realPath: real, sessionId: state.sessionId, generation: state.generation,

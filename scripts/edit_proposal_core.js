@@ -67,7 +67,7 @@ function createEditGate(options = {}) {
     if (editor.version !== request.documentVersion) throw new Error("DOCUMENT_VERSION_CHANGED");
     const realPath = fs.realpathSync(request.path);
     const roots = (editor.workspaceRoots || []).map(root => ({ logical: path.resolve(root), real: fs.realpathSync(root) }));
-    const workspace = roots.find(root => within(root.logical, request.path) && within(root.real, realPath));
+    const workspace = roots.find(root => (within(root.logical, request.path) || path.resolve(request.path) === realPath) && within(root.real, realPath));
     if (!workspace) throw new Error("OUTSIDE_WORKSPACE");
     const stat = fs.statSync(realPath);
     if (!stat.isFile() || stat.nlink !== 1) throw new Error("UNSAFE_TARGET");
