@@ -8,6 +8,13 @@ const legacy = fs.readFileSync(path.join(__dirname, "../tests/fixtures/stata_str
 const fixture = legacy + String.raw`
 def clean(content, strip_leading_boilerplate):
     if content:
+        if strip_leading_boilerplate:
+            lines = content.splitlines()
+            lead = 0
+            while lead < len(lines) and lines[lead].strip() in ("", "{res}"):
+                lead += 1
+            if lead:
+                content = "\n".join(lines[lead:])
         content = content.lstrip("\r\n")
     return content
 `;
@@ -15,6 +22,7 @@ const patched = patchClient(fixture);
 assert.equal(patchClient(patched), patched);
 assert.throws(() => patchClient(fixture + fixture), /unexpected stream anchor/);
 assert.throws(() => patchClient(fixture.replace("_read_content()", "_other()")), /unexpected stream anchor/);
+assert.throws(() => patchClient(fixture.replace("lines[lead:]", "lines[1:]")), /unexpected stream anchor/);
 assert.ok(patched.includes("run_sync(_read_content, True)"));
 assert.ok(patched.includes("run_sync(_read_content)"));
 const reader = patched.slice(patched.indexOf("            def _read_content"), patched.indexOf("            while not done.is_set():"));
@@ -27,6 +35,15 @@ exec(textwrap.dedent(${JSON.stringify(reader)}))
 ${patched.slice(patched.indexOf("def clean("))}
 assert clean("\r\n\nS4A", False) == "\r\n\nS4A"
 assert clean("\r\n\nS4A", True) == "S4A"
+# A tag-only first line selects the actual header removal branch. In the
+# old cleaner the last record of this chunk merged with the next one.
+for newline in ("\n", "\r\n"):
+    for count in (3071, 1978, 4358):
+        rows = "".join(f"S4A|{i:06}|中文|" + "X"*46 + newline for i in range(1,count+1))
+        tail = "S4A|next" + newline
+        assert clean("{res}" + newline + rows, True) + clean(tail, False) == rows + tail
+    assert clean("{res}" + newline + "unterminated", True) == "unterminated"
+    assert clean("{res}" + newline, True) == ""
 def open(*args):
     if windows: raise PermissionError
     return io.BytesIO(raw)

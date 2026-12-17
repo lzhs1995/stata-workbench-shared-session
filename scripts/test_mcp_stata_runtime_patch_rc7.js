@@ -85,7 +85,14 @@ try {
 const streamLegacy = fs.readFileSync(path.join(__dirname, "../tests/fixtures/stata_stream_smcl.legacy.py"), "utf8");
 const readerSnippet = streamLegacy.slice(streamLegacy.indexOf("            def _read_content()"),
   streamLegacy.indexOf("                if chunk:", streamLegacy.indexOf("            def _read_content()")));
-const trimSnippet = String.raw`        content = content.lstrip("\r\n")`;
+const trimSnippet = String.raw`        if strip_leading_boilerplate:
+            lines = content.splitlines()
+            lead = 0
+            while lead < len(lines) and lines[lead].strip() in ("", "{res}"):
+                lead += 1
+            if lead:
+                content = "\n".join(lines[lead:])
+        content = content.lstrip("\r\n")`;
 const streamStateFixture = fs.readFileSync(path.join(__dirname,
   "../tests/fixtures/stata_streaming_blocking.original.py"), "utf8")
   + "    def _resolve_do_file_path(self):\n        pass\n"

@@ -44,6 +44,34 @@ const KEY = "10@1,7@2";
 // CPU grows at `rate` ms per virtual ms; the sample is ready `lag` virtual ms after the call.
 const cpuAt = (vc, rate, lag = 200, key = KEY) => () => vc.delay(lag).then(() => ({ cpuMs: vc.now() * rate, pids: [7], key }));
 
+// Hold the native poll timer still and settle both ways without advancing it.
+async function transportWakeCases() {
+  const timers = new Map();
+  const mod = { exports: {} };
+  new Function("module", "setTimeout", "clearTimeout", GUARD_SRC)(mod,
+    (callback, ms) => { timers.set(callback, ms); return callback; },
+    (timer) => timers.delete(timer));
+  const G = mod.exports;
+  for (const fail of [false, true]) {
+    let settle, result, probes = 0;
+    const transport = new Promise((resolve, reject) => { settle = fail ? reject : resolve; });
+    const work = G.guardProgress(() => transport, { probe: () => { probes++; return {}; } });
+    work.then((v) => { result = v; });
+    await flush();
+    ok(!result && timers.size === 1 && [...timers.values()][0] === POLL, "pending transport keeps 3 s poll");
+    const [first] = timers.keys();
+    timers.delete(first); first();
+    await flush();
+    ok(!result && probes === 2 && timers.size === 1, "pending work still probes and rearms");
+    const payload = fail ? new Error("transport failed") : { rc: 0 };
+    settle(payload);
+    await flush();
+    ok(result && result.ok === !fail && (fail ? result.error : result.value) === payload,
+      "settled transport returns its original outcome immediately");
+    ok(probes === 2 && timers.size === 0, "settlement clears the active timer without another probe");
+  }
+}
+
 async function guardCases(G) {
   const res = {}, log = [];
   res.busy = await run(G, 200000, (vc) => ({ cpuProbe: cpuAt(vc, 1), log: (m) => log.push(m) }));
@@ -348,6 +376,7 @@ const ORIGINAL_CORE = Object.assign({}, core);
 
 (async () => {
   const G = require("./execution_guard");
+  await transportWakeCases();
   trackerCases(G);
   assertGuard(G, await guardCases(G));
   await probeCases();

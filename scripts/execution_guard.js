@@ -641,7 +641,13 @@ async function guardProgress(work, opts) {
   const owner = opts.ownerRef;
   // 决策用的时钟可注入（测试用虚拟单调时钟）；默认 Date.now / 真 sleep，生产行为不变
   const clock = typeof opts.now === "function" ? opts.now : Date.now;
-  const pause = typeof opts.sleep === "function" ? opts.sleep : sleep;
+  // Poll cadence governs progress probes only. A completed transport wakes the
+  // current wait immediately. Keep one listener for the lifetime of the work.
+  let wakePoll = null;
+  const pause = typeof opts.sleep === "function" ? opts.sleep : (ms) => new Promise((resolve) => {
+    const timer = setTimeout(() => { wakePoll = null; resolve(); }, ms);
+    wakePoll = () => { clearTimeout(timer); wakePoll = null; resolve(); };
+  });
   const started = clock();
   // rc.7.84：worker CPU 时间作为第二个进展信号（只用于 IDLE；PRE_LOG/HARD_BUDGET 不变）。
   // 采样不 await（轮询不等探针返回；派生子进程本身仍有事件循环开销）。失败/过期不计进展。
@@ -709,7 +715,8 @@ async function guardProgress(work, opts) {
     state.elapsedMs = clock() - started; state.completedAt = nowIso();
     return finish(false, state, opts, e);
   }
-  wp.then((v) => { done = true; value = v; }, (e) => { done = true; workErr = e; });
+  const settled = () => { done = true; if (wakePoll) wakePoll(); };
+  wp.then((v) => { value = v; settled(); }, (e) => { workErr = e; settled(); });
   LIVE.current = state;   // 只在 work 已起跑后挂上；轮询结束（下方）清空
   state.transportPromiseAttached = !!(opts.drainPromise &&
     (typeof opts.drainPromise === "function" || typeof opts.drainPromise.then === "function"));
@@ -903,7 +910,6 @@ function publicSummary(state) {
 }
 
 function noop() {}
-function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 module.exports = {
   POLICY, CAUSE, SETTLEMENT, STALL, OUTCOME,

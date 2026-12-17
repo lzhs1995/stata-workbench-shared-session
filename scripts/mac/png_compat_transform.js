@@ -477,9 +477,9 @@ function buildReplacement(info, helperScript) {
   }
   // macro drop uses a leading underscore to address a local, not a global.
   for (const name of Object.values(names)) if (name !== rc) lines.push(`capture macro drop _${name}`);
-  // Stata expands the numeric code before Mata deletes the final local.
-  // A single statement leaves _rc with the caller even under capture.
-  lines.push(`${capture ? "capture " : ""}mata: { st_local("${rc}", ""); exit(${ref(rc)}) }`);
+  // Stata expands the return code first. Delete the final local at the
+  // caller's level using _stata and select the saved code, even if cleanup fails.
+  lines.push(`${capture ? "capture " : ""}mata: exit((${ref(rc)}, _stata("macro drop _${rc}"))[1])`);
   return lines.join("\n");
 }
 

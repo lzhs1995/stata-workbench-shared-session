@@ -35,7 +35,7 @@ check("named exports restore the previous graph only after successful display", 
     assert.match(code, /_return hold[\s\S]+== 693 \{[\s\S]+graph dir, memory[\s\S]+checksum .*\.__wb_cur_[a-f0-9]{8}\.svg[\s\S]+graph display `__wb_gn_\w+'\s+if _rc == 0 \{\s+capture quietly graph export [^\n]+\n\s+local __wb_rc_\w+ = _rc/);
     assert.match(code, /foreach __wb_g_\w+ of local __wb_fl_\w+[\s\S]+graph display `__wb_g_\w+'[\s\S]+r\(checksum\).*r\(filelen\)[\s\S]+continue, break[\s\S]+prior active graph focus could not be restored[\s\S]+_return restore/);
     assert.doesNotMatch(code.slice(code.indexOf("foreach"),code.indexOf("_return restore")), /local __wb_rc_/);
-    assert.match(code, /mata: \{ st_local\("(__wb_rc_\w+)", ""\); exit\(`\1'\) \}/);
+    assert.match(code, /mata: exit\(\(`(__wb_rc_\w+)', _stata\("macro drop _\1"\)\)\[1\]\)/);
     assert.deepEqual(findResidualRasterExports(code), []);
     assert.equal(transformDoSource(code, { platform: "darwin" }).code, code);
   }
@@ -45,7 +45,7 @@ check("missing named graph keeps the native failure and skips conversion", () =>
   const { code } = transformDoSource('capture graph export "g.png", name(missing) replace', { platform: "darwin" });
   assert.match(code, /local __wb_gn_\w+ missing[\s\S]+graph display `__wb_gn_\w+'\s+if _rc == 0 \{/);
   assert.match(code, /if `__wb_rc_\w+' == 0 \{[\s\S]+shell \/bin\/sh/);
-  assert.match(code, /capture mata: .*exit\(`__wb_rc_\w+'\) \}$/);
+  assert.match(code, /capture mata: exit\(\(`(__wb_rc_\w+)', _stata\("macro drop _\1"\)\)\[1\]\)$/);
 });
 
 check("quoted and dynamic name bind once before private locals", () => {

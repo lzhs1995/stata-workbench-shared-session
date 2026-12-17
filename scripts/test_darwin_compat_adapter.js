@@ -17,7 +17,7 @@ for (const fmt of ["png", "jpg", "svg", "pdf"]) {
   assert.match(code, /local __wb_gn_\w+ `g'/);
   assert.match(code, /capture noisily graph export .*`__ws_nopt_[a-f0-9]+'\(`__wb_gn_\w+'\)/);
   assert.match(code, /capture quietly graph display `__wb_gn_\w+'\s+if _rc == 0 \{/);
-  assert.match(code, /capture mata: .*exit\(`__wb_rc_\w+'\) \}\s+local native_rc = _rc/);
+  assert.match(code, /capture mata: exit\(\(`(__wb_rc_\w+)', _stata\("macro drop _\1"\)\)\[1\]\)\s+local native_rc = _rc/);
   assert.equal(code.includes("png_compat_sips.sh"), ["png", "jpg"].includes(fmt));
 }
 

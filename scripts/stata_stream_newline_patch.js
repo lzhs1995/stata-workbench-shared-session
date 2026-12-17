@@ -29,7 +29,16 @@ const reader = String.raw`            def _read_content(complete_lines_only: boo
                             return codecs.utf_8_decode(data, "replace", False)
                     return data.decode("utf-8", "replace"), len(data)
 `;
+// Stripping a tag-only header from the first chunk must preserve the last
+// line's terminator. splitlines() followed by a newline join lost one LF.
+const splitHeader = `        if strip_leading_boilerplate:
+            lines = content.splitlines()
+            lead = 0`;
+const joinHeader = String.raw`            if lead:
+                content = "\n".join(lines[lead:])`;
 const pairs = [
+  [splitHeader, splitHeader.replace("splitlines()", "splitlines(keepends=True)"), 1],
+  [joinHeader, joinHeader.replace('"\\n"', '""'), 1],
   [header, reader, 1],
   ...[20, 32].map(width => [" ".repeat(width) + decode, " ".repeat(width) + "return _decode_complete(data)", 1]),
   [active, active.replace("(_read_content)", "(_read_content, True)"), 1],
