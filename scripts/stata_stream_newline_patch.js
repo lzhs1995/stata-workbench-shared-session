@@ -7,11 +7,26 @@ const decode = 'return data.decode("utf-8", errors="replace"), len(data)';
 const active = `            while not done.is_set():
                 chunk, chunk_bytes = await anyio.to_thread.run_sync(_read_content)`;
 const trim = String.raw`        content = content.lstrip("\r\n")`;
-const reader = String.raw`            def _read_content(complete_lines_only: bool = False) -> tuple[str, int]:
+const legacyReader = String.raw`            def _read_content(complete_lines_only: bool = False) -> tuple[str, int]:
                 def _decode_complete(data):
                     if complete_lines_only and len(data) < 262144:
                         # Keep an unterminated line, including partial UTF-8, for the next poll.
                         data = data[:data.rfind(b"\n") + 1]
+                    return data.decode("utf-8", "replace"), len(data)
+`;
+const reader = String.raw`            def _read_content(complete_lines_only: bool = False) -> tuple[str, int]:
+                def _decode_complete(data):
+                    if complete_lines_only:
+                        end = data.rfind(b"\n") + 1
+                        if end:
+                            data = data[:end]
+                        elif len(data) < 262144:
+                            return "", 0
+                        else:
+                            # A single long row must make progress. Leave only an
+                            # incomplete UTF-8 suffix for the next seek(last_pos).
+                            import codecs
+                            return codecs.utf_8_decode(data, "replace", False)
                     return data.decode("utf-8", "replace"), len(data)
 `;
 const pairs = [
@@ -22,6 +37,7 @@ const pairs = [
 ];
 
 function patchClient(source) {
+  if (source.includes(legacyReader)) source = source.replace(legacyReader, () => reader);
   for (const [before, after, count] of pairs) {
     // Count entire lines so the conditional trim is distinct from the original.
     const matches = part => source.split("\n" + part + "\n").length - 1;

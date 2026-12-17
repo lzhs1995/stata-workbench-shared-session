@@ -14,9 +14,10 @@ for (const fmt of ["png", "jpg", "svg", "pdf"]) {
   const { code, darwinDiagnostics } = adapter.prepareVisibleExecution(input, { platform: "darwin" });
   assert.equal(darwinDiagnostics.ok, true, code);
   assert.equal(darwinDiagnostics.runs[0].namedGraphExports, 1);
-  assert.match(code, /capture noisily graph export .*`__ws_nopt_[a-f0-9]+'\(`g'\)/);
-  assert.match(code, /capture quietly graph display `g'\s+if _rc == 0 \{/);
-  assert.match(code, /capture error `__wb_exp_rc'\s+local native_rc = _rc/);
+  assert.match(code, /local __wb_gn_\w+ `g'/);
+  assert.match(code, /capture noisily graph export .*`__ws_nopt_[a-f0-9]+'\(`__wb_gn_\w+'\)/);
+  assert.match(code, /capture quietly graph display `__wb_gn_\w+'\s+if _rc == 0 \{/);
+  assert.match(code, /capture mata: .*exit\(`__wb_rc_\w+'\) \}\s+local native_rc = _rc/);
   assert.equal(code.includes("png_compat_sips.sh"), ["png", "jpg"].includes(fmt));
 }
 
@@ -45,7 +46,7 @@ assert.ok(prepared.code.startsWith("set more off\n"));
 const copied = prepared.sourceDiagnostics.referencedDoCopies[0].tempPath;
 assert.notStrictEqual(copied, nested);
 const copiedText = fs.readFileSync(copied, "utf8");
-assert.ok(copiedText.includes(".__pngcompat__.svg"));
+assert.ok(/\.__wb_[a-f0-9]{8}\.svg/.test(copiedText));
 assert.ok(copiedText.includes("__CODEX_DOCX_IMAGE_V1__"));
 assert.ok(copiedText.includes("docx_image_inject.py"));
 assert.strictEqual(fs.readFileSync(nested, "utf8"), source,
@@ -76,7 +77,7 @@ assert.strictEqual(recursive.sourceDiagnostics.referencedDoCopies.length, 2);
 const wrapperCopy = recursive.sourceDiagnostics.referencedDoCopies.find(x => x.sourcePath === wrapper);
 const leafCopy = recursive.sourceDiagnostics.referencedDoCopies.find(x => x.sourcePath === nested);
 assert.ok(fs.readFileSync(wrapperCopy.tempPath, "utf8").includes(leafCopy.tempPath.replace(/\\/g, "/")));
-assert.ok(fs.readFileSync(leafCopy.tempPath, "utf8").includes(".__pngcompat__.svg"));
+assert.ok(/\.__wb_[a-f0-9]{8}\.svg/.test(fs.readFileSync(leafCopy.tempPath, "utf8")));
 assert.strictEqual(fs.readFileSync(wrapper, "utf8"), wrapperSource);
 assert.strictEqual(fs.readFileSync(nested, "utf8"), source);
 

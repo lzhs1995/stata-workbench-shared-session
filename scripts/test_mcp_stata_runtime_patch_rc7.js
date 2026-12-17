@@ -349,7 +349,7 @@ try {
     're.search(r"___CODEX_RUN_DONE_[A-Za-z0-9_.:-]+___", dofile_text)'));
   assert.ok(firstClientText.includes("completion_deadline = time.monotonic() + 5.0"));
   assert.ok(firstClientText.includes('r"(?:^|\\n)(?:\\{(?:res|txt)\\})*"'));
-  assert.ok(firstClientText.includes("if saw_required_tail or time.monotonic() >= completion_deadline:"));
+  assert.ok(firstClientText.includes("final_read = saw_required_tail or time.monotonic() >= completion_deadline"));
   assert.ok(!firstClientText.includes(runtimePatch.ORIGINAL_POST_DONE_DRAIN));
   assert.ok(firstClientText.includes(
     'notice = "\\n[Stata Workbench: further progress available in log_path]\\n"'));
@@ -931,8 +931,8 @@ class FakeTime:
 
 class FakeThread:
     @staticmethod
-    async def run_sync(fn):
-        return fn()
+    async def run_sync(fn, complete):
+        return fn(complete)
 
 class FakeAnyio:
     to_thread = FakeThread()
@@ -967,7 +967,8 @@ async def exercise(chunks, required_tail_marker, pre_done_chunks=None):
         else None
     )
 
-    def _read_content():
+    def _read_content(complete):
+        assert complete == (not saw_required_tail and Clock.value < 5.0)
         nonlocal calls
         calls += 1
         if chunks:

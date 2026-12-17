@@ -379,10 +379,14 @@ def execute_once(d, request, receipt, timeout=3600, observe=entry.observe, sleep
         # Only observe completion settlement. Never repeat the POST.
         stata_error = isinstance(body, dict) and body.get("outcome") == "STATA_ERROR"
         stopped = isinstance(body, dict) and isinstance(body.get("stoppedBy"), dict)  # rc.7.87：等 Stop 的恢复做完再看
-        for _ in range(30):
+        deadline = time.monotonic() + 30
+        for _ in range(600):
             if ready(after) or (http != 200 and not stata_error and not stopped) or not observation_valid(after):
                 break
-            sleep(1)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            sleep(min(0.05, remaining))
             after = look()
             if not observation_valid(after):
                 break

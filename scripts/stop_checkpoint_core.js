@@ -274,14 +274,22 @@ function activeCapture(snapshot, paths, q) {
 
 function activePreflight(record, paths, q, datasetOnly) {
   const lines = [];
-  if (record.masked && !datasetOnly) lines.push(
-    'tempname __wb_am_frame',
-    'frame create `__wb_am_frame\'',
-    'frame `__wb_am_frame\': quietly use "' + q(paths.activeMask) + '", clear',
-    'frame `__wb_am_frame\': confirm byte variable wb_sample, exact',
-    'frame `__wb_am_frame\': if c(k) != 1 | c(N) != ' + record.n + ' error 459',
-    'frame `__wb_am_frame\': quietly assert inlist(wb_sample,0,1)'
-  );
+  if (record.masked && !datasetOnly) {
+    lines.push("tempname __wb_am_frame", "frame create `__wb_am_frame'");
+    // Selection restore accepts single-line commands. Retain the original
+    // validation error across frame cleanup, before touching the live state.
+    for (const command of [
+      'quietly use "' + q(paths.activeMask) + '", clear',
+      'confirm byte variable wb_sample, exact',
+      'if c(k) != 1 | c(N) != ' + record.n + ' error 459',
+      'quietly assert inlist(wb_sample,0,1)',
+    ]) lines.push(
+      "capture frame `__wb_am_frame': " + command,
+      "local __wb_am_rc = _rc",
+      "if `__wb_am_rc' capture frame drop `__wb_am_frame'",
+      "if `__wb_am_rc' exit `__wb_am_rc'"
+    );
+  }
   return lines;
 }
 
@@ -556,15 +564,23 @@ function peakGateCode(snapshot, stataString, budgetBytes) {
     "                if `__wb_dk_hasfn' {",
     '                    mata: st_local("__wb_dk_isurl", strofreal(regexm(st_global("c(filename)"), "^[A-Za-z][A-Za-z0-9+.-]*://")))',
     "                    if `__wb_dk_isurl' error 601",
-    // A relative c(filename) can stop resolving after changing cwd.
-    // Only raise the memory estimate when we can open the local file.
+    // Normalize backslashes in Mata for drive, rooted and UNC paths.
+    '                    mata: st_local("__wb_dk_isabs", strofreal(regexm(subinstr(st_local("__wb_dk_fn"),char(92),"/"), "^(/|[A-Za-z]:/)")))',
     '                    capture file open `__wb_dk_fh\' using `"`macval(__wb_dk_fn)\'"\', read binary',
-    "                    if _rc == 0 {",
-    "                        file seek `__wb_dk_fh' eof",
-    "                        file seek `__wb_dk_fh' query",
-    "                        if scalar(`__wb_dk_orig') < . scalar `__wb_dk_orig' = max(scalar(`__wb_dk_orig'), r(loc) + 1048576)",
-    "                        file close `__wb_dk_fh'",
+    "                    local __wb_dk_open_rc = _rc",
+    "                    if `__wb_dk_open_rc' == 0 {",
+    "                        capture noisily {",
+    "                            file seek `__wb_dk_fh' eof",
+    "                            file seek `__wb_dk_fh' query",
+    "                            if scalar(`__wb_dk_orig') < . scalar `__wb_dk_orig' = max(scalar(`__wb_dk_orig'), r(loc) + 1048576)",
+    "                        }",
+    "                        local __wb_dk_seek_rc = _rc",
+    "                        capture file close `__wb_dk_fh'",
+    "                        local __wb_dk_close_rc = _rc",
+    "                        if `__wb_dk_seek_rc' error `__wb_dk_seek_rc'",
+    "                        if `__wb_dk_close_rc' error `__wb_dk_close_rc'",
     "                    }",
+    "                    else if `__wb_dk_open_rc' != 601 | `__wb_dk_isabs' error `__wb_dk_open_rc'",
     "                }",
     "            }",
     "            scalar `__wb_dk_peak' = scalar(`__wb_dk_peak') + scalar(`__wb_dk_orig')",
@@ -1176,6 +1192,7 @@ function restoreCode(snapshot, stataString, options = {}) {
     `mata: st_local("__wb_ds_fn", base64decode("${dataset.filename}"))`,
     `mata: st_local("__wb_ds_fd", base64decode("${dataset.filedate}"))`,
   ];
+  lines.push(...activePreflight(active, paths, q, datasetOnly));
   // R16J116: a drained cancellation in native graphics left a broken axis/view
   // class cache (Super invalid member variable identifier). Dropping graph names
   // cannot reset that cache. Stata's supported discard resets it, but also clears
@@ -1186,7 +1203,6 @@ function restoreCode(snapshot, stataString, options = {}) {
     lines.push("discard");
   }
   lines.push(
-    ...activePreflight(active, paths, q, datasetOnly),
     ready.kind === "data"
       ? `use "${q(snapshot.path)}", clear`
       : "clear"

@@ -56,6 +56,17 @@ for windows in (False, True):
         chunk, n = _read_content()
         result.extend(clean(chunk, False).encode())
         assert last_pos + n == size and result == original
+    for cut in (262143, 262144, 262145, 1048576, 2097152):
+        for char in ("é", "中", "💡"):
+            for partial in range(1, len(char.encode())):
+                for prefix in (b"", b"row\n" * (cut // 4 - 2)):
+                    original = prefix + b"x" * (cut - partial - len(prefix)) + char.encode() + b"tail"
+                    raw, last_pos = original[:cut], 0
+                    a, n = _read_content(True)
+                    assert n == (len(prefix) if prefix else (cut - partial if cut >= 262144 else 0))
+                    raw, last_pos = original, n
+                    b, m = _read_content()
+                    assert n+m == len(original) and (a+b).encode() == original
     raw, last_pos = b"x"*262144, 0
     assert _read_content(True)[1] == len(raw)
 `;

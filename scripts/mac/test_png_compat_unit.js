@@ -30,10 +30,12 @@ check("named exports restore the previous graph only after successful display", 
     const src = `quietly graph export "out.${fmt}", name(g1) replace\n`;
     const { code, ok } = transformDoSource(src, { platform: "darwin" });
     assert.ok(ok, code);
-    assert.match(code, /local __wb_prev_g = c\(curgraph\)\ncapture quietly graph export .*name\(g1\)/);
-    assert.match(code, /if `__wb_exp_rc' == 693 \{[\s\S]+graph display g1\s+if _rc == 0 \{\s+capture quietly graph export [^\n]+\n\s+local __wb_exp_rc = _rc\s+if .*graph display `__wb_prev_g'/);
-    assert.ok(!code.split("graph export ")[2].split("\n")[0].includes("name("));
-    assert.ok(code.includes("if `__wb_exp_rc' != 0 exit `__wb_exp_rc'"));
+    assert.match(code, /^local __wb_gn_[a-f0-9]{8} g1\n/);
+    assert.doesNotMatch(code, /curgraph|__wb_prev_g|__wb_exp_rc/);
+    assert.match(code, /_return hold[\s\S]+== 693 \{[\s\S]+graph dir, memory[\s\S]+checksum .*\.__wb_cur_[a-f0-9]{8}\.svg[\s\S]+graph display `__wb_gn_\w+'\s+if _rc == 0 \{\s+capture quietly graph export [^\n]+\n\s+local __wb_rc_\w+ = _rc/);
+    assert.match(code, /foreach __wb_g_\w+ of local __wb_fl_\w+[\s\S]+graph display `__wb_g_\w+'[\s\S]+r\(checksum\).*r\(filelen\)[\s\S]+continue, break[\s\S]+prior active graph focus could not be restored[\s\S]+_return restore/);
+    assert.doesNotMatch(code.slice(code.indexOf("foreach"),code.indexOf("_return restore")), /local __wb_rc_/);
+    assert.match(code, /mata: \{ st_local\("(__wb_rc_\w+)", ""\); exit\(`\1'\) \}/);
     assert.deepEqual(findResidualRasterExports(code), []);
     assert.equal(transformDoSource(code, { platform: "darwin" }).code, code);
   }
@@ -41,9 +43,34 @@ check("named exports restore the previous graph only after successful display", 
 
 check("missing named graph keeps the native failure and skips conversion", () => {
   const { code } = transformDoSource('capture graph export "g.png", name(missing) replace', { platform: "darwin" });
-  assert.match(code, /graph display missing\s+if _rc == 0 \{/);
-  assert.match(code, /if `__wb_exp_rc' == 0 \{[\s\S]+shell \/bin\/sh/);
-  assert.ok(code.endsWith("capture error `__wb_exp_rc'"));
+  assert.match(code, /local __wb_gn_\w+ missing[\s\S]+graph display `__wb_gn_\w+'\s+if _rc == 0 \{/);
+  assert.match(code, /if `__wb_rc_\w+' == 0 \{[\s\S]+shell \/bin\/sh/);
+  assert.match(code, /capture mata: .*exit\(`__wb_rc_\w+'\) \}$/);
+});
+
+check("quoted and dynamic name bind once before private locals", () => {
+  const ids = new Set();
+  for (const expr of ['g1','"g1"',"`\"g1\"'", "`__wb_prev_g'"]) {
+    const {code} = transformDoSource(`graph export "x.png", name(${expr}) replace`, {platform:"darwin"});
+    const [,id,value] = code.match(/^local __wb_gn_([a-f0-9]{8}) (.*)\n/);
+    assert.equal(value, expr.includes("__wb_prev_g") ? expr : "g1");
+    assert.ok(code.includes(`st_isname(st_local("__wb_gn_${id}"))`));
+    assert.ok(code.includes(`capture macro drop ___wb_gn_${id}`));
+    assert.ok(!ids.has(id)); ids.add(id);
+    assert.doesNotMatch(code, /local __wb_prev_g|local __wb_exp_rc|graph display "/);
+  }
+});
+
+check("raster replace is opt-in, including unnamed and captured exports", () => {
+  for (const fmt of ["png", "jpg"]) for (const name of ["", "name(g1)"]) for (const cap of ["", "capture "]) {
+    const src = `${cap}graph export "out.${fmt}", ${name}`;
+    const gen = tail => transformDoSource(src + tail, {platform:"darwin"}).code;
+    const no = gen(""), yes = gen(" replace");
+    assert.ok(no.includes(`\n    ${cap}confirm new file "out.${fmt}"`));
+    assert.ok(no.indexOf("confirm new file") < no.indexOf("graph export"));
+    assert.ok(!no.includes("--replace") && yes.includes("--replace") && !yes.includes("confirm new file"));
+    assert.match(no, /--svg .*\.__wb_([0-9a-f]{8})\.svg" .*--marker .*\.__wb_\1\.__pngcompat_ok"[\s\S]+erase .*\.__wb_\1\.svg"\ncapture erase .*\.__wb_\1\.__pngcompat_ok"/);
+  }
 });
 
 check("non-darwin no-op", () => {
@@ -63,10 +90,10 @@ check("simple png rewrite uses sh helper + confirm", () => {
   assert.ok(r.code.includes("png_compat_sips.sh"), r.code);
   assert.ok(r.code.includes("/bin/sh"), r.code);
   assert.ok(r.code.includes("confirm file"), r.code);
-  assert.ok(r.code.includes("exit 693"), r.code);
-  assert.ok(r.code.includes(".__pngcompat__.svg"), r.code);
+  assert.match(r.code, /local __wb_rc_\w+ 693/);
+  assert.ok(/\.__wb_[a-f0-9]{8}\.svg/.test(r.code), r.code);
   assert.ok(!/graph export\s+"out\/simple\.png"/i.test(r.code));
-  // erase only after confirms (appears after exit 693 blocks)
+  // erase only after confirms (on both success and failure)
   const eraseIdx = r.code.indexOf("capture erase");
   const confIdx = r.code.indexOf("confirm file");
   assert.ok(eraseIdx > confIdx);
@@ -77,8 +104,8 @@ check("macro path opaque rewrite", () => {
   const r = transformDoSource(src, { platform: "darwin" });
   assert.strictEqual(r.ok, true);
   assert.strictEqual(r.transformed, true);
-  assert.ok(r.code.includes("${figdir}/doc_fig_`i'.__pngcompat__.svg") || r.code.includes(".__pngcompat__.svg"));
-  assert.ok(r.code.includes("name(doc_fig_`i')") || r.code.includes("name(doc_fig_`i')"));
+  assert.match(r.code, /\$\{figdir\}\/doc_fig_`i'\.png\.__wb_[a-f0-9]{8}\.svg/);
+  assert.match(r.code, /local __wb_gn_\w+ doc_fig_`i'/);
   assert.ok(r.code.includes("--width 1200"));
 });
 
@@ -167,6 +194,11 @@ check("sips helper convert smoke produces putdocx-safe RGB PNG", () => {
   const r = convertSvgToRaster(svg, out, "png", 200);
   assert.strictEqual(r.ok, true, JSON.stringify(r));
   assert.ok(fs.existsSync(out));
+  const before = fs.readFileSync(out);
+  const refused = convertSvgToRaster(svg, out, "png", 300);
+  assert.equal(refused.ok, false);
+  assert.match(refused.stderr, /target_exists/);
+  assert.deepEqual(fs.readFileSync(out), before);
   const v = validatePngBuffer(fs.readFileSync(out), 200);
   assert.strictEqual(v.ok, true, JSON.stringify(v));
   assert.strictEqual(fs.readFileSync(out)[25], 2, "PNG must use RGB color type 2");
@@ -234,7 +266,7 @@ check("single-quoted local path rewrites", () => {
   const r = transformDoSource(src, { platform: "darwin" });
   assert.strictEqual(r.ok, true);
   assert.strictEqual(r.transformed, true);
-  assert.ok(r.code.includes(".__pngcompat__.svg"));
+  assert.ok(/\.__wb_[a-f0-9]{8}\.svg/.test(r.code));
 });
 
 check("residual fail-closed for unparsed-looking raster is empty on svg-only", () => {

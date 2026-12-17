@@ -178,14 +178,6 @@ function parsePathToken(rest) {
   return { token: m[1], pathInner: m[1], kind: "bare", rest: m[2] };
 }
 
-function pathInnerToSvg(pathInner) {
-  if (/\.(png|jpg|jpeg)$/i.test(pathInner)) {
-    return pathInner.replace(/\.(png|jpg|jpeg)$/i, ".__pngcompat__.svg");
-  }
-  // as(png) without extension: append marker stem
-  return pathInner + ".__pngcompat__.svg";
-}
-
 function rewrapPath(kind, pathInner) {
   if (kind === "compound") return '`"' + pathInner + "\"'";
   // Keep Stata locals `name' intact inside single quotes (do not backslash apostrophes).
@@ -246,7 +238,7 @@ function matchGraphExport(stmt) {
 
   const widthM = optStr.match(/\bwidth\s*\(\s*(\d+)\s*\)/i);
   const heightM = optStr.match(/\bheight\s*\(\s*(\d+)\s*\)/i);
-  const replace = /\breplace\b/i.test(optStr);
+  const replace = /(?:^|\s)replace(?:\s|$)/i.test(nameM ? optStr.replace(nameM[0], "") : optStr);
 
   return {
     unsupported: false,
@@ -360,7 +352,7 @@ function buildDocumentImageReplacement(info, helperScript) {
     const qPng = rewrapPath(info.pathKind, markerPathInner);
     const qSuccess = rewrapPath(info.pathKind, markerPathInner + ".__pngcompat_ok");
     lines.push(
-      `shell /bin/sh ${quoteSh(helperScript)} --svg ${qSvg} --out ${qPng} --format png --width 1200`,
+      `shell /bin/sh ${quoteSh(helperScript)} --svg ${qSvg} --out ${qPng} --format png --width 1200 --replace`,
       `capture confirm file ${qPng}`,
       `if _rc {`,
       `    display as error "DOCX_IMAGE_COMPAT_SVG_CONVERT_FAILED"`,
@@ -393,83 +385,102 @@ function buildDocumentSaveReplacement(info, helperScript) {
   ].join("\n");
 }
 
-/**
- * Build Stata block: SVG export + sh helper + confirm + erase-on-success.
- */
-function namedExport(info, target, options, convert = []) {
-  const capture = /\bcapture\b/i.test(info.prefix);
-  const prefix = /\bnoisily\b/i.test(info.prefix) ? "capture noisily" : "capture quietly";
-  const rest = options.replace(info.nameOption, "").trim();
-  const lines = [
-    "local __wb_prev_g = c(curgraph)",
-    `${prefix} graph export ${target}, ${options} // WB_NAMED_EXPORT`,
-    "local __wb_exp_rc = _rc",
-    "if `__wb_exp_rc' == 693 {",
-    // Never let an empty macro select the current graph on the fallback path.
-    `    if "${info.name}" != "" {`,
-    `        capture quietly graph display ${info.name}`,
-    "        if _rc == 0 {",
-    `            ${prefix} graph export ${target}${rest ? ", " + rest : ""}`,
-    "            local __wb_exp_rc = _rc",
-    "            if \"`__wb_prev_g'\" != \"\" capture quietly graph display `__wb_prev_g'",
+// Stata 19.5 has no current-graph setting. Fingerprint the displayed SVG
+// before switching focus, then redisplay the matching in-memory graph.
+function graphFallback(probe, retry, names, ref) {
+  const { ck, fl, g, rc, found } = names;
+  const sample = `capture quietly graph export ${probe}, as(svg) replace`;
+  return [
+    `if ${ref(rc)} == 693 {`,
+    `    local ${ck} ""`,
+    `    local ${fl} ""`,
+    `    local ${found} 0`,
+    "    capture quietly graph dir, memory",
+    `    if _rc == 0 local ${fl} "\`r(list)'"`,
+    `    ${sample}`,
+    "    if _rc == 0 {",
+    `        capture quietly checksum ${probe}`,
+    `        if _rc == 0 local ${ck} "\`r(checksum)' \`r(filelen)'"`,
+    "    }",
+    `    capture erase ${probe}`,
+    `    capture quietly graph display ${ref(names.gn)}`,
+    "    if _rc == 0 {",
+    `        ${retry}`,
+    `        local ${rc} = _rc`,
+    `        if "${ref(ck)}" != "" {`,
+    `            foreach ${g} of local ${fl} {`,
+    `                capture quietly graph display ${ref(g)}`,
+    "                if _rc != 0 continue",
+    `                ${sample}`,
+    "                if _rc == 0 {",
+    `                    capture quietly checksum ${probe}`,
+    `                    if _rc == 0 & "\`r(checksum)' \`r(filelen)'" == "${ref(ck)}" local ${found} 1`,
+    "                }",
+    `                capture erase ${probe}`,
+    `                if ${ref(found)} continue, break`,
+    "            }",
     "        }",
+    `        if !${ref(found)} noisily display as text "[Stata Workbench] note: prior active graph focus could not be restored after named export fallback"`,
     "    }",
     "}",
   ];
-  if (convert.length) {
-    // Failed exports must not feed a stale intermediate to the raster helper.
-    lines.push("if `__wb_exp_rc' == 0 {", "    capture noisily {", ...convert,
-      "    }", "    local __wb_exp_rc = _rc", "}");
-  }
-  lines.push(capture ? "capture error `__wb_exp_rc'" : "if `__wb_exp_rc' != 0 exit `__wb_exp_rc'");
-  return lines.join("\n");
 }
 
 function buildReplacement(info, helperScript) {
-  if (info.vector) return namedExport(info, info.quotedPath, info.optStr);
-  const svgInner = pathInnerToSvg(info.pathInner);
-  const qOut = rewrapPath(info.pathKind, info.pathInner);
-  const qSvg = rewrapPath(info.pathKind, svgInner);
-  const qMarker = rewrapPath(info.pathKind, info.pathInner + ".__pngcompat_ok");
-  const fmt = info.asFmt === "jpg" || info.asFmt === "jpeg" ? "jpeg" : "png";
-  const width = info.width || 1200;
-  const nameOpt = info.name ? ` ${info.nameOption}` : "";
-  // always replace on temp svg; respect original replace on final only via helper overwrite
-  const exportLine = `${info.prefix}graph export ${qSvg}, as(svg)${nameOpt} replace`;
-  const helper = quoteSh(helperScript);
-  // Stata expands macros in shell lines before exec
-  const shellLine =
-    `shell /bin/sh ${helper} --svg ${qSvg} --out ${qOut} --format ${fmt} --width ${width}`;
-  const confSvg = [
-    `capture confirm file ${qSvg}`,
-    `if _rc {`,
-    `    display as error "PNG_COMPAT_SVG_MISSING after graph export"`,
-    `    exit 693`,
-    `}`,
-  ].join("\n");
-  const confOut = [
-    `capture confirm file ${qOut}`,
-    `if _rc {`,
-    `    display as error "PNG_COMPAT_CONVERT_FAILED: missing ${info.pathInner.replace(/"/g, "'")}"`,
-    `    exit 693`,
-    `}`,
-    `capture confirm file ${qMarker}`,
-    `if _rc {`,
-    `    display as error "PNG_COMPAT_CONVERT_FAILED: missing success marker"`,
-    `    exit 693`,
-    `}`,
-  ].join("\n");
-  const cleanup = [
-    `capture erase ${qSvg}`,
-    `capture erase ${qMarker}`,
-  ].join("\n");
-
-  return [
-    `* PNG_COMPAT_DARWIN raster->svg+sips (temp copy only)`,
-    ...(info.name
-      ? [namedExport(info, qSvg, `as(svg)${nameOpt} replace`, [confSvg, shellLine, confOut, cleanup])]
-      : [exportLine, confSvg, shellLine, confOut, cleanup]),
-  ].join("\n");
+  const id = require("node:crypto").randomBytes(4).toString("hex");
+  const keys = info.name ? ["gn", "ck", "fl", "g", "found", "hold", "rc"] : ["rc"];
+  const names = Object.fromEntries(keys.map(k => [k, `__wb_${k}_${id}`]));
+  const { gn, rc, hold } = names;
+  const ref = key => "`" + key + "'";
+  const pathWith = suffix => rewrapPath(info.pathKind, info.pathInner + suffix);
+  const out = info.quotedPath, svg = pathWith(`.__wb_${id}.svg`);
+  const marker = pathWith(`.__wb_${id}.__pngcompat_ok`);
+  const capture = /\bcapture\b/i.test(info.prefix);
+  const prefix = /\bnoisily\b/i.test(info.prefix) ? "capture noisily" : "capture quietly";
+  const plain = info.vector ? info.optStr.replace(info.nameOption, "").trim() : "as(svg) replace";
+  const command = `${prefix} graph export ${info.vector ? out : svg}`;
+  const lines = [];
+  if (info.name) {
+    // Bind the caller's expression exactly once, before any private locals.
+    const expr = info.name.replace(/^`"([\s\S]*)"'$|^"([\s\S]*)"$/, (_, c, q) => c ?? q);
+    lines.push(`local ${gn} ${expr}`,
+      // st_isname checks the whole value, including spaces and embedded quotes.
+      `mata: st_local("${rc}", st_isname(st_local("${gn}")) ? "0" : "198")`);
+  } else lines.push(`local ${rc} 0`);
+  if (!info.vector && !info.replace) {
+    lines.push(`if ${ref(rc)} == 0 {`,
+      `    ${capture ? "capture " : ""}confirm new file ${out}`,
+      `    local ${rc} = _rc`, "}");
+  }
+  if (info.name) lines.push(`tempname ${hold}`, `_return hold ${ref(hold)}`);
+  const optName = info.name && info.nameOption.split("(")[0].trim();
+  const opts = [plain, info.name && `${optName}(${ref(gn)})`].filter(Boolean).join(" ");
+  lines.push(`if ${ref(rc)} == 0 {`, `    ${command}, ${opts} // WB_NAMED_EXPORT`,
+    `    local ${rc} = _rc`, "}");
+  if (info.name) {
+    const retry = command + (plain ? ", " + plain : "");
+    lines.push(...graphFallback(pathWith(`.__wb_cur_${id}.svg`), retry, names, ref),
+      `capture _return restore ${ref(hold)}`);
+  }
+  if (!info.vector) {
+    const fmt = /^jpe?g$/.test(info.asFmt) ? "jpeg" : "png";
+    lines.push(`if ${ref(rc)} == 0 {`,
+      `    capture confirm file ${svg}`,
+      `    if _rc != 0 local ${rc} 693`,
+      `    if ${ref(rc)} == 0 {`,
+      `        capture shell /bin/sh ${quoteSh(helperScript)} --svg ${svg} --out ${out} --marker ${marker} --format ${fmt} --width ${info.width || 1200}${info.replace ? " --replace" : ""}`,
+      `        capture confirm file ${marker}`,
+      `        if _rc != 0 local ${rc} 693`,
+      `        capture confirm file ${out}`,
+      `        if _rc != 0 local ${rc} 693`,
+      "    }", "}", `capture erase ${svg}`, `capture erase ${marker}`);
+  }
+  // macro drop uses a leading underscore to address a local, not a global.
+  for (const name of Object.values(names)) if (name !== rc) lines.push(`capture macro drop _${name}`);
+  // Stata expands the numeric code before Mata deletes the final local.
+  // A single statement leaves _rc with the caller even under capture.
+  lines.push(`${capture ? "capture " : ""}mata: { st_local("${rc}", ""); exit(${ref(rc)}) }`);
+  return lines.join("\n");
 }
 
 function quoteSh(p) {

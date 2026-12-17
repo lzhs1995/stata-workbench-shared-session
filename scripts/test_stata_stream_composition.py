@@ -32,8 +32,8 @@ async def exercise(method, initial, appends, marker, *, fail_notify=False):
                 with log.open("a", encoding="utf-8", newline="") as out:
                     out.write(appends.pop(0))
 
-        async def run_sync(fn):
-            return fn()
+        async def run_sync(fn, *args):
+            return fn(*args)
 
         async def notify(text):
             if fail_notify:

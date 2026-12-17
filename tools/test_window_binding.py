@@ -77,7 +77,7 @@ class WindowBindingTests(unittest.TestCase):
                 Path(directory) / "receipt", sleep=sleep, observe=Mock(side_effect=[before, settling, after]))
         self.assertEqual(result["verdict"], "STOPPED_NO_RETRY", result)
         self.assertEqual(post.call_count, 1)
-        sleep.assert_called_once_with(1)
+        sleep.assert_called_once_with(0.05)
 
     def test_wait_ready_accepts_ordinary_binding_and_rejects_changes(self):
         good = self.execution_state()

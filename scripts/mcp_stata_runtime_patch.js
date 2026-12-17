@@ -622,7 +622,7 @@ const ORIGINAL_POST_DONE_DRAIN = `            # Final check for any remaining co
                     logger.debug("final on_chunk check failed: %s", exc)
 `;
 
-const PATCHED_POST_DONE_DRAIN = `            # Workbench per-run log must contain its own completion marker before task_done.
+const LEGACY_POST_DONE_DRAIN = `            # Workbench per-run log must contain its own completion marker before task_done.
             # done can race the final persistent-SMCL flush, so a single read (the
             # old, accidentally loop-indented block) could permanently truncate
             # log_path while the session log continued to a verified completion.
@@ -656,6 +656,15 @@ const PATCHED_POST_DONE_DRAIN = `            # Workbench per-run log must contai
                 except Exception as exc:
                     logger.debug("final on_chunk check failed: %s", exc)
 `;
+
+// Upgrade already-patched managed copies as well as vanilla clients.
+const PATCHED_POST_DONE_DRAIN = LEGACY_POST_DONE_DRAIN
+  .replace("chunk, chunk_bytes = await anyio.to_thread.run_sync(_read_content)",
+    `final_read = saw_required_tail or time.monotonic() >= completion_deadline
+                chunk, chunk_bytes = await anyio.to_thread.run_sync(_read_content, not final_read)`)
+  .replace("                    continue\n                if saw_required_tail or time.monotonic() >= completion_deadline:",
+    "                if final_read:")
+  .replace("                await anyio.sleep(0.05)", "                if not chunk:\n                    await anyio.sleep(0.05)");
 
 const ORIGINAL_STREAM_CALL_TAIL = `                            start_offset=start_offset,
                             tee=tee,
@@ -1289,6 +1298,9 @@ function patchRuntime(options = {}) {
   } else if (tailHelperCount !== 1 || legacyTailHelperCount !== 0 || separatorHelperCount !== 0) {
     return { ok: false, status: "unsupported-source", component: "client",
       anchor: "completion-tail-helper", tailHelperCount, legacyTailHelperCount, ...located };
+  }
+  if (patchedClient.includes(LEGACY_POST_DONE_DRAIN)) {
+    patchedClient = patchedClient.replace(LEGACY_POST_DONE_DRAIN, () => PATCHED_POST_DONE_DRAIN);
   }
   if (!patchedClient.includes(STREAM_TAIL_PATCH_MARKER)) {
     const signatureCount = patchedClient.split(ORIGINAL_STREAM_TAIL_SIGNATURE).length - 1;

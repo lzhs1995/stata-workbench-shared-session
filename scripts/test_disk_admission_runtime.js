@@ -199,8 +199,10 @@ async function gateText() {
     const at = code.indexOf("capture file open `__wb_dk_fh'");
     assert.ok(at > 0 && code.slice(0, at).includes("if `__wb_dk_isurl' error 601"));
     const branch = code.slice(at, code.indexOf("\n                    }", at));
-    assert.match(branch, /read binary\n +if _rc == 0 \{\n +file seek/);
-    assert.match(branch, /r\(loc\) \+ 1048576\)\n +file close/);
+    assert.match(branch, /read binary\n +local __wb_dk_open_rc = _rc\n +if `__wb_dk_open_rc' == 0 \{\n +capture noisily \{\n +file seek/);
+    assert.match(branch, /r\(loc\) \+ 1048576\)[\s\S]+local __wb_dk_seek_rc = _rc\s+capture file close[\s\S]+error `__wb_dk_seek_rc'/);
+    assert.ok(code.includes("else if `__wb_dk_open_rc' != 601 | `__wb_dk_isabs' error `__wb_dk_open_rc'"));
+    assert.ok(code.includes('char(92),"/"), "^(/|[A-Za-z]:/)"'));
     assert.match(code.slice(at + branch.length), /scalar\(`__wb_dk_peak'\) \+ scalar\(`__wb_dk_orig'\)/);
     assert.ok(code.includes("< 13000000000 local __wb_disk_go = 1"));
     const decision = D.decide({ samples: [33 * GB, 33 * GB], peak: 5 * GB, route: "agent" });

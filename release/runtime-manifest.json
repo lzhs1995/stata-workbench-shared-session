@@ -11,8 +11,8 @@
       "bytes": 578
     },
     "scripts/stop_checkpoint_core.js": {
-      "sha256": "dfc1ee1a7a5be4c1caa92312501fc40ae31714bf05d7ed48e6d471fa8acba606",
-      "bytes": 78382
+      "sha256": "c204cd611dbd192d6f22a7873088e41f2cb1872ae2de2c4a7664823328f14f7e",
+      "bytes": 79313
     },
     "scripts/static_windows_gate.js": {
       "sha256": "42f9960b8d417bd4cb2d82d9007f729ee80aabe247dfc628697f5dfa4f0ee5c8",
@@ -31,8 +31,8 @@
       "bytes": 97638
     },
     "scripts/mcp_stata_runtime_patch.js": {
-      "sha256": "4af552b76f6bc42d714f56f302787b73f01d0ba1450ad1016ccafaae3cc3ae78",
-      "bytes": 77196
+      "sha256": "6d4340b1ae207b51f0103ecf7dbd9a93674b78d4b8caa7ffaeb7198ce301da96",
+      "bytes": 78036
     },
     "scripts/manual_run_policy.js": {
       "sha256": "feaf9b71dca260f3fc2b671cf936db7cb9e7bcb1649a822b66f427fe3675a6ff",
@@ -139,12 +139,12 @@
       "bytes": 11107
     },
     "dist/extension.js": {
-      "sha256": "070d585a53f9d4f83ed4acbcfcffc24d5e9cc919133c52ee8515e4181aeb9719",
-      "bytes": 5714265
+      "sha256": "95d2c7c6b79204fd62c8b20a965d5ec3ee4cca03cd387eba156b75239bb0a1ed",
+      "bytes": 5715176
     },
     "scripts/mac/png_compat_transform.js": {
-      "sha256": "e9a77eaa6264ea8f0cea10c8320de1df4c0b60c218a1480e24f545f993b183f7",
-      "bytes": 29695
+      "sha256": "ebb19c160f23ae2a85bfbb153564a647a11a3b1f3d3f8acf3f504639192ca575",
+      "bytes": 31122
     },
     "dist/ui-shared/mark.min.js": {
       "sha256": "21d62e1053f7589fe6365cccd7c636d1781abf7879a605d8ce5f1f5b81a7b8fa",
@@ -335,15 +335,15 @@
       "bytes": 3225
     },
     "tools/shared_stata.py": {
-      "sha256": "1b98d7f58065ac41224ed145e102663cfccbf2fce3ec5a814ce8d5bb276af71f",
-      "bytes": 29733
+      "sha256": "4f5fb9670acb184a3e04193d92bd014cd07cc16a8deda439a20d54ef2b5a81ec",
+      "bytes": 29899
     },
     "tools/workbench_doctor.py": {
       "sha256": "547acffd98bcc6c6371c9a4c6767303760ed56832a646c5f959acc9ccc7e46fe",
       "bytes": 4729
     },
     "tools/verified_workbench.py": {
-      "sha256": "8f5756844e3a5bf16c3d6b2027eb377552f2433c34b191b7e01b1460c2aee4a2",
+      "sha256": "023068c3a8429f2f011ee856f9df30c0c8b812dbf0d43bc5578a07c255ec8090",
       "bytes": 25858
     },
     "tools/workbench_platform.py": {
@@ -359,8 +359,8 @@
       "bytes": 14252
     },
     "scripts/mac/png_compat_sips.sh": {
-      "sha256": "f72a2c7abf1d1aaedd1cb486aad84efc6cabc6ee962534414aba33795174503d",
-      "bytes": 3086
+      "sha256": "9c6747dfb78072be38240c2ab5e2970fba72e5ef8938d43ca0b7dd1dc57eb992",
+      "bytes": 3524
     },
     "scripts/mac/png_opaque_rgb.rb": {
       "sha256": "b583723e240ddfaaa5147047dc9f9ddee2c16e60a3192b26262b38e7a1975def",
@@ -591,12 +591,12 @@
       "bytes": 3933
     },
     "scripts/apply_exact_marker_fast_release_patch.js": {
-      "sha256": "15fa5401aae90be52317acb4ce9ec858f4096693765d0ce815957d50ccf09929",
-      "bytes": 3118
+      "sha256": "53cdbcb48758258e64f2ef7b704102ddfc2332570e106ef91456d5134eed7c0b",
+      "bytes": 4374
     },
     "scripts/stata_stream_newline_patch.js": {
-      "sha256": "daa2fbdc2ea2856584c4b53ad210e23e564de5ccc6f82b9708deaccf80b23d13",
-      "bytes": 1814
+      "sha256": "384ec8bb749854aab4c3c5f96e96dbdd9927ab876d5c6444d02ff4c2da14cc18",
+      "bytes": 2718
     },
     "scripts/later_bundle_patches.js": {
       "sha256": "9a400f7403b162c2c89a81942ebb322965a226f61ec6a12304c2e20b00bdf9d2",

@@ -5,6 +5,25 @@ const ingest = "if(__inspection.completionMarkerVerified&&perRunDiskEvidence){";
 const interval = "    timer = setInterval(() => {\n      if (settled) return;";
 const finish = "    }, pollMs);\n  });\n\n  return { state, recordLog, recordProgress, guard };";
 const pairs = [
+  [String.raw`const match = value.match(/([A-Za-z]:(?:\\\\|\/)[^"'<>|]*?mcp_stata_[^"'<>|]*?\.log)/i);`,
+    String.raw`const match = value.match(/(?:^|[\s"'=:])((?:[A-Za-z]:[\\/]|\/)[^"'<>|\r\n\t]*?[\\/]?mcp_stata_[^"'<>|\\/\r\n\t ]+\.log)(?=$|[\s"',;)])/i);`],
+  ["      __codexResolveBaseResultIfReady();\n    }, (error) => {", `      const decision = globalThis.__codexExecutionAdapter.transportSettlementDecision(
+        __codexBaseResult, globalThis.__codexExecutionAdapter.ensureLifecycle(globalThis.__codexBridgeState || {}));
+      if (decision.release) { __codexResolveBaseResultIfReady(); return; }
+      // Transport finished. Verify this run's on-disk finalizer immediately.
+      // A late flush gets a bounded observation window, never a new dispatch.
+      poll();
+      if (!settled && !state.sawError) {
+        let remaining = 10;
+        const retry = () => {
+          flushTimer = null;
+          if (settled || state.sawError) return;
+          poll();
+          if (--remaining && !settled && !state.sawError) flushTimer = setTimeout(retry, 50);
+        };
+        flushTimer = setTimeout(retry, 50);
+      }
+    }, (error) => {`],
   ["  const ingestLogText = (text, updateActivity, perRunDiskEvidence = false) => {",
     `  ${MARKER}
   let requestExactCheck = () => {};
@@ -19,9 +38,10 @@ const pairs = [
       if (!perRunDiskEvidence) requestExactCheck();
     }
     ${ingest}`],
-  ["    const clear = () => {\n      if (timer) {", `    let exactTimer = null;
+  ["    const clear = () => {\n      if (timer) {", `    let exactTimer = null, flushTimer = null;
     const clear = () => {
       if (exactTimer !== null) clearTimeout(exactTimer);
+      if (flushTimer !== null) clearTimeout(flushTimer);
       if (timer) {`],
   [interval, `    const poll = () => {
       if (settled) return;`],
@@ -30,7 +50,7 @@ const pairs = [
     // The normal interval is 2–5 s. Wake it once on an exact record without
     // relaxing the transport, run ownership, error or disk evidence checks.
     requestExactCheck = () => {
-      if (settled || state.sawError || exactTimer !== null) return;
+      if (settled || state.sawError || exactTimer !== null || flushTimer !== null) return;
       exactTimer = setTimeout(() => {
         exactTimer = null;
         if (state.sawExactCompletionMarker && !state.sawError) poll();

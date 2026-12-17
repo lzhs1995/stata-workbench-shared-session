@@ -82,7 +82,10 @@ test('named active estimate restored after all other registered models', t => {
   const load = code.indexOf('use "' + snap.path + '", clear');
   const frame = code.indexOf("assert(st_framecurrent()");
   assert.ok(frame >= 0 && frame < discard);
-  assert.ok(discard > 0 && discard < code.indexOf("frame create `__wb_am_frame'") && discard < load);
+  const check = code.indexOf("confirm byte variable wb_sample");
+  assert.ok(frame < code.indexOf("frame create `__wb_am_frame'") && check > frame && check < discard && discard < load);
+  assert.equal(code.slice(0,discard).split("if `__wb_am_rc' capture frame drop `__wb_am_frame'").length-1,4);
+  assert.equal(code.slice(0,discard).split("if `__wb_am_rc' exit `__wb_am_rc'").length-1,4);
   assert.ok(!code.slice(load).includes("\ndiscard\n"));
   for (const name of ['saved_a', 'saved_b']) {
     const restore = code.indexOf('estimates esample: if _est_' + name);

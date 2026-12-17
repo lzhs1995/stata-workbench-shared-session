@@ -8,9 +8,13 @@ OUT=""
 FORMAT="png"
 WIDTH="1200"
 TIMEOUT="90"
+REPLACE=0
+MARKER=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --replace) REPLACE=1; shift ;;
+    --marker) MARKER="$2"; shift 2 ;;
     --svg) SVG="${2:-}"; shift 2 ;;
     --out) OUT="${2:-}"; shift 2 ;;
     --format) FORMAT="${2:-png}"; shift 2 ;;
@@ -39,7 +43,11 @@ esac
 DIR=$(dirname "$OUT")
 STAGE="${DIR}/.pngcompat_stage_$$.${EXT}"
 RENDER="${DIR}/.pngcompat_render_$$.${EXT}"
-MARKER="${OUT}.__pngcompat_ok"
+MARKER="${MARKER:-${OUT}.__pngcompat_ok}"
+if [ "$REPLACE" = 0 ]; then
+  [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || fail "target_exists:$OUT"
+fi
+trap 'rm -f "$STAGE" "$RENDER"' EXIT
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RGB_HELPER="${SCRIPT_DIR}/png_opaque_rgb.rb"
 rm -f "$STAGE" "$RENDER" "$MARKER" 2>/dev/null || true
@@ -95,7 +103,13 @@ if [ "$FORMAT" = "png" ]; then
   [ "$COLOR_TYPE" = "2" ] || fail "png_not_rgb:color_type=$COLOR_TYPE"
 fi
 
-mv -f "$STAGE" "$OUT" || fail "rename_failed"
+[ ! -d "$OUT" ] || fail "target_directory:$OUT"
+if [ "$REPLACE" = 1 ]; then
+  mv -f "$STAGE" "$OUT" || fail "rename_failed"
+else
+  mv -n "$STAGE" "$OUT" || fail "rename_failed"
+  [ ! -e "$STAGE" ] && [ -f "$OUT" ] || fail "target_exists:$OUT"
+fi
 : >"$MARKER" || fail "marker_write_failed"
 # codex patch rc.7.10.19: Stata/PyStata may not drain repeated shell output.
 # The output file plus atomic success marker are authoritative, so success is silent.

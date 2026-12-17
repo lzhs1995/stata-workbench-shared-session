@@ -23,6 +23,11 @@ function fixture(runId, transport = new Promise(() => {})) {
   return { watch, timers, bridge, guard };
 }
 const marker = "___CODEX_RUN_DONE_alpha___";
+for (const file of ["/private/tmp/test folder/mcp_stata_alpha.log", "C:\\Temp\\mcp_stata_win.log", "/Users/test/mcp_stata_x.log"]) {
+  const {watch} = fixture("alpha");
+  watch.recordLog({logPath: file});
+  assert.equal(watch.state.logPath, file);
+}
 for (const line of ["end of do-file", ". display " + marker, marker + "x", "___CODEX_RUN_DONE_other___",
   "___CODEX_CHECKPOINT_DONE___", marker + "\n" + marker, "r(111);\n" + marker]) {
   const {watch,timers} = fixture("alpha");
@@ -52,10 +57,17 @@ async function checkWakeup() {
       await new Promise(resolve => setImmediate(resolve));
       watch.recordLog(marker);
       watch.recordLog("{res}" + marker);
-      assert.deepEqual([...timers.values()], [50]);
-      const [wake] = timers.keys();
-      timers.delete(wake);
-      wake();
+      if (disk === marker) {
+        assert.equal(timers.size, 0, "already verified on transport completion");
+      } else {
+        for (let i = 0; i < 10; i++) {
+          assert.deepEqual([...timers.values()], [50]);
+          const [wake] = timers.keys();
+          timers.delete(wake);
+          wake();
+        }
+        assert.equal(timers.size, 0, "bounded flush checks");
+      }
       await new Promise(resolve => setImmediate(resolve));
       if (disk === marker) {
         assert.equal(bridge.lifecycle.perRunCompletionMarkerVerified, true);
@@ -66,6 +78,17 @@ async function checkWakeup() {
         assert.notEqual(bridge.lifecycle.perRunCompletionMarkerVerified, true);
       }
     }
+    fs.writeFileSync(logPath, "end of do-file\n");
+    const late = fixture("alpha", Promise.resolve({success:true,logPath}));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.notEqual(late.bridge.lifecycle.perRunCompletionMarkerVerified,true);
+    fs.appendFileSync(logPath, marker + "\n");
+    const [flush] = late.timers.keys();
+    late.timers.delete(flush);
+    flush();
+    assert.equal(late.bridge.lifecycle.perRunCompletionMarkerVerified,true);
+    assert.equal((await late.guard).completionMarkerVerified,true);
+    assert.equal(late.timers.size,0);
     const failed = fixture("alpha", Promise.resolve({ success: false, rc: 111 }));
     failed.watch.recordLog(marker);
     assert.equal((await failed.guard).rc, 111);
