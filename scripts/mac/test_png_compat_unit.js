@@ -61,6 +61,44 @@ check("quoted and dynamic name bind once before private locals", () => {
   }
 });
 
+check("graph and document commands preserve quoted whitespace and distinct sibling names", () => {
+  for (const [left, right] of [['"', '"'], ["'", "'"], ['`"', "\"'"]]) {
+    for (const gap of ["  ", "\t", " \t  "]) {
+      const name = `a${gap}b`;
+      const token = ext => left + name + "." + ext + right;
+      for (const ext of ["png", "jpg", "svg", "pdf"]) {
+        const command = `capture  graph\texport ///\n  ${token(ext)}, name(g1) replace`;
+        const r = transformDoSource(command, { platform: "darwin" });
+        assert.ok(r.ok && r.transformed, command);
+        assert.strictEqual(r.replacements[0].pathInner, name + "." + ext);
+        assert.ok(r.code.includes(token(ext)) && !r.code.includes("a b."));
+        assert.deepStrictEqual(findResidualRasterExports(r.code), []);
+      }
+      const command = `putdocx  image ${token("png")}\nputdocx\tsave ///\n ${token("docx")}, replace`;
+      const r = transformDoSource(command, { platform: "darwin" });
+      assert.ok(r.ok && r.transformed, command);
+      assert.ok(r.code.includes(`|path=${name}.png|`));
+      assert.ok(r.code.includes(`--docx ${token("docx")}`));
+      assert.ok(r.code.split("\n").some(s => s.includes("putdocx") && s.includes(token("docx"))));
+      assert.ok(!r.code.includes("a b."));
+    }
+  }
+});
+
+check("failed captured saves skip document injection and preserve the original return code", () => {
+  const src = 'capture putdocx save "a  b.docx"';
+  const { code } = transformDoSource(src, { platform: "darwin" });
+  assert.match(code, /capture putdocx save "a  b\.docx"\nlocal (__wb_doc_\w+) = _rc\nif `\1' == 0 \{\nshell .* --docx "a  b\.docx"[\s\S]+\n\}\ncapture mata: exit\(\(`\1', _stata\("macro drop _\1"\)\)\[1\]\)$/);
+});
+
+check("all temporary graph locals are dropped at the caller level", () => {
+  const { code } = transformDoSource('capture graph export "x.png", name(g1)', { platform: "darwin" });
+  const locals = new Set(code.match(/__wb_(?:gn|rc|ck|fl|g|found|hold)_[a-f0-9]{8}/g));
+  assert.strictEqual(locals.size, 7);
+  const drops = Array.from(code.matchAll(/macro drop _(\w+)/g), m => m[1]);
+  assert.deepStrictEqual(drops.sort(), [...locals].sort());
+});
+
 check("raster replace is opt-in, including unnamed and captured exports", () => {
   for (const fmt of ["png", "jpg"]) for (const name of ["", "name(g1)"]) for (const cap of ["", "capture "]) {
     const src = `${cap}graph export "out.${fmt}", ${name}`;

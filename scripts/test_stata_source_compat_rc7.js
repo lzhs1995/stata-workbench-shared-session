@@ -47,7 +47,15 @@ assert.ok(protectedGraph.code.startsWith(`local ${optionMacro} name\n`));
 assert.ok(protectedGraph.code.includes("`" + optionMacro + "'(t9gl_hist_`graphtag', replace)"));
 assert.ok(protectedGraph.code.includes("`" + optionMacro + "'(t9gl_hist_`graphtag') replace"));
 assert.ok(protectedGraph.code.includes("name(static_graph, replace)"));
-assert.ok(protectedGraph.code.endsWith(`capture macro drop ${optionMacro}\n`));
+assert.ok(protectedGraph.code.endsWith(`capture macro drop _${optionMacro}\n`));
+// Model the two adjacent local macro names at the same scope. A missing
+// underscore drops the caller's sentinel instead of the private name.
+const sentinel = optionMacro.slice(1);
+const localTable = new Map([[sentinel, "keepme"], [optionMacro, "name"]]);
+for (const [, local] of protectedGraph.code.matchAll(/^capture macro drop _(\w+)$/gm)) {
+  localTable.delete(local);
+}
+assert.deepStrictEqual([...localTable], [[sentinel, "keepme"]]);
 assert.strictEqual(
   core.protectDynamicGraphNames(protectedGraph.code).count,
   0,

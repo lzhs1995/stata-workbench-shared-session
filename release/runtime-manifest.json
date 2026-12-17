@@ -19,8 +19,8 @@
       "bytes": 7854
     },
     "scripts/stata_source_compat_core.js": {
-      "sha256": "5c652dcbf834d9207854ca2a7be2bf2defec7495f0cfd1d3cfa6ed04a3c6e76c",
-      "bytes": 12310
+      "sha256": "bac37942207cb02c2bff4c137d19402480fc645af5f65620e2ad92f4bb278c4d",
+      "bytes": 12372
     },
     "scripts/prerun_stage_guard.js": {
       "sha256": "f731b221c2f1c8a6aa52df6a19a54ceddd540bb0a2a048313f94c95abf218b08",
@@ -63,8 +63,8 @@
       "bytes": 5598
     },
     "scripts/execution_lifecycle_core.js": {
-      "sha256": "31a224749fcfc7ccbadc7a9433adea3d16a27db0d77dd26e63eaa2dba8343320",
-      "bytes": 17845
+      "sha256": "a4407a310fd0de2344fde035f19933a949858bc6f063fa8905d000de40bc98a6",
+      "bytes": 18243
     },
     "scripts/execution_guard.js": {
       "sha256": "f0823b29f99bae96c6fd2b741b4099db571c313b3f55624ba92d1a67d1d8e3db",
@@ -139,12 +139,12 @@
       "bytes": 11107
     },
     "dist/extension.js": {
-      "sha256": "95d2c7c6b79204fd62c8b20a965d5ec3ee4cca03cd387eba156b75239bb0a1ed",
-      "bytes": 5715176
+      "sha256": "f742d8510cb856755042e8a62fa0957ca7eebec1484a19ee8a551d305a8646a0",
+      "bytes": 5715220
     },
     "scripts/mac/png_compat_transform.js": {
-      "sha256": "ce45356bb521053272f363c95ddfe8700f523907b6c7fc1a1f7cbf896ee68449",
-      "bytes": 31140
+      "sha256": "e1e8b29e19119eb2fc9e9b3242879ddc2c3d16a3f7e29777c60161da771dcd37",
+      "bytes": 31766
     },
     "dist/ui-shared/mark.min.js": {
       "sha256": "21d62e1053f7589fe6365cccd7c636d1781abf7879a605d8ce5f1f5b81a7b8fa",
@@ -343,7 +343,7 @@
       "bytes": 4729
     },
     "tools/verified_workbench.py": {
-      "sha256": "023068c3a8429f2f011ee856f9df30c0c8b812dbf0d43bc5578a07c255ec8090",
+      "sha256": "eb1a52ae97d9a1f2f131b84d65f35bbc4d9aa396ae8b7150ee1c9fcc51c6b801",
       "bytes": 25858
     },
     "tools/workbench_platform.py": {
@@ -443,8 +443,8 @@
       "bytes": 12314
     },
     "scripts/stata_error_outcome_core.js": {
-      "sha256": "67eb6f91ace75ea20063121ce20b6f36e5d93f6eb8fc0bb01833fed87d1bd687",
-      "bytes": 7107
+      "sha256": "ded13482014beca9acb0c6c3445cb250be83a8afea516e09c997127443184186",
+      "bytes": 7894
     },
     "scripts/stata_task_done_rc_patch.js": {
       "sha256": "b16f0ce965490d1cf8f2a7fb8452bbacca8c1685510a5846106488d195fab5d9",
@@ -591,8 +591,8 @@
       "bytes": 3933
     },
     "scripts/apply_exact_marker_fast_release_patch.js": {
-      "sha256": "53cdbcb48758258e64f2ef7b704102ddfc2332570e106ef91456d5134eed7c0b",
-      "bytes": 4374
+      "sha256": "50ec9e9d1a2d98418e5b933a00d0fcf4a24a4c32f7ad39bc0b3b621a564304a3",
+      "bytes": 4685
     },
     "scripts/stata_stream_newline_patch.js": {
       "sha256": "3cb9c558c437b28b96329890494abf5594d0bda3d50d93b75a5ed1cc8ab4e6e1",

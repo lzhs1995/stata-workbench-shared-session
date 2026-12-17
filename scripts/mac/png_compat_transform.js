@@ -30,20 +30,22 @@ function logicalStatements(source) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     const cont = /\/\/\/\s*$/.test(raw.replace(/\s+$/, ""));
+    // Join continued commands with a separator so reconstructed Stata commands
+    // stay on one line. Whitespace inside each path must survive unchanged.
     const piece = cont ? raw.replace(/\/\/\/\s*$/, " ") : raw;
     if (!buf) startLine = i;
     buf += piece;
     if (!cont) {
       out.push({ text: buf, startLine, endLine: i });
       buf = "";
-    } else {
-      buf += "\n";
     }
   }
   if (buf) out.push({ text: buf, startLine, endLine: lines.length - 1 });
   return { lines, statements: out };
 }
 
+// The matchers accept arbitrary command separators. Never fold whitespace
+// across a whole statement: even one extra space can identify a different file.
 /** Remove // line comments and block comments outside quotes. */
 function stripComments(code) {
   let out = "";
@@ -111,8 +113,7 @@ function hasDelimitSemicolon(source) {
 
 function isStarFullLineComment(stmt) {
   // Stata full-line comments start with *; never rewrite them (even if text mentions graph export).
-  const t = stmt.replace(/\s+/g, " ").trim();
-  return t.startsWith("*");
+  return stmt.trimStart().startsWith("*");
 }
 
 /**
@@ -200,7 +201,7 @@ function hasUnsafePathForm(pathInner) {
 function matchGraphExport(stmt) {
   if (isStarFullLineComment(stmt)) return null;
 
-  const cleaned = stripComments(stmt).replace(/\s+/g, " ").trim();
+  const cleaned = stripComments(stmt).trim();
   if (!cleaned) return null;
   if (!/\bgraph\s+export\b/i.test(cleaned)) return null;
 
@@ -273,7 +274,7 @@ function defaultDocxHelperScript() {
 
 function matchDocumentImage(stmt) {
   if (isStarFullLineComment(stmt)) return null;
-  const cleaned = stripComments(stmt).replace(/\s+/g, " ").trim();
+  const cleaned = stripComments(stmt).trim();
   const head = cleaned.match(/^((?:(?:capture|quietly|noisily)\s+)*)(putdocx|p_tdocx)\s+image\s+/i);
   if (!head) return null;
   const pathTok = parsePathToken(cleaned.slice(head[0].length));
@@ -314,7 +315,7 @@ function matchDocumentImage(stmt) {
 
 function matchDocumentSave(stmt) {
   if (isStarFullLineComment(stmt)) return null;
-  const cleaned = stripComments(stmt).replace(/\s+/g, " ").trim();
+  const cleaned = stripComments(stmt).trim();
   const head = cleaned.match(/^((?:(?:capture|quietly|noisily)\s+)*)(putdocx|p_tdocx)\s+save\s+/i);
   if (!head) return null;
   const pathTok = parsePathToken(cleaned.slice(head[0].length));
@@ -330,6 +331,7 @@ function matchDocumentSave(stmt) {
   }
   return {
     unsupported: false,
+    capture: /\bcapture\b/i.test(head[1]),
     pathInner: pathTok.pathInner,
     pathKind: pathTok.kind,
     quotedPath: pathTok.token,
@@ -372,17 +374,25 @@ function buildDocumentImageReplacement(info, helperScript) {
 
 function buildDocumentSaveReplacement(info, helperScript) {
   const markerPath = rewrapPath(info.pathKind, info.pathInner + ".__docxcompat_ok");
-  return [
+  const lines = [
     `* ${DOCX_COMPAT_MARKER} post-save injection (temp copy only)`,
     info.statement,
+  ];
+  // A captured native save can return 602. Never invoke the postprocessor
+  // on a pre-existing document when the save failed. Preserve the native rc.
+  const rc = info.capture && "__wb_doc_" + require("node:crypto").randomBytes(4).toString("hex");
+  if (rc) lines.push(`local ${rc} = _rc`, `if \`${rc}' == 0 {`);
+  lines.push(
     `shell /usr/bin/python3 ${quoteSh(helperScript)} --docx ${info.quotedPath}`,
     `capture confirm file ${markerPath}`,
     `if _rc {`,
     `    display as error "DOCX_IMAGE_COMPAT_FAILED: missing success marker"`,
-    `    exit 694`,
+    rc ? `    local ${rc} 694` : `    exit 694`,
     `}`,
     `capture erase ${markerPath}`,
-  ].join("\n");
+  );
+  if (rc) lines.push("}", `capture mata: exit((\`${rc}', _stata("macro drop _${rc}"))[1])`);
+  return lines.join("\n");
 }
 
 // Stata 19.5 has no current-graph setting. Fingerprint the displayed SVG
@@ -493,7 +503,7 @@ function quoteSh(p) {
  */
 function looksLikeRasterGraphExport(stmt) {
   if (isStarFullLineComment(stmt)) return false;
-  const cleaned = stripComments(stmt).replace(/\s+/g, " ").trim();
+  const cleaned = stripComments(stmt).trim();
   if (!cleaned) return false;
   if (!/\bgraph\s+export\b/i.test(cleaned)) return false;
   if (/\bas\s*\(\s*(svg|pdf)\s*\)/i.test(cleaned)) return false;
@@ -537,7 +547,7 @@ function findResidualRasterExports(source) {
     residuals.push({
       startLine: st.startLine,
       reason: "unparsed_raster_graph_export",
-      statement: stripComments(st.text).replace(/\s+/g, " ").trim().slice(0, 180),
+      statement: stripComments(st.text).trim().slice(0, 180),
     });
   }
   return residuals;
@@ -590,7 +600,7 @@ function transformDoSource(source, options = {}) {
           ok: false,
           error: "PNG_COMPAT_UNSUPPORTED",
           reason: "unparsed_raster_graph_export",
-          statement: stripComments(st.text).replace(/\s+/g, " ").trim().slice(0, 200),
+          statement: stripComments(st.text).trim().slice(0, 200),
           code: source,
           replacements,
           residuals: findResidualRasterExports(source),
@@ -731,7 +741,7 @@ function transformDoSource(source, options = {}) {
         truePost.push({
           startLine: st.startLine,
           reason: "post_transform_raster_remaining",
-          statement: stripComments(st.text).replace(/\s+/g, " ").trim().slice(0, 180),
+          statement: stripComments(st.text).trim().slice(0, 180),
         });
       }
     }

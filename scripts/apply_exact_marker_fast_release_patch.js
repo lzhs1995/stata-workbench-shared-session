@@ -5,6 +5,8 @@ const ingest = "if(__inspection.completionMarkerVerified&&perRunDiskEvidence){";
 const interval = "    timer = setInterval(() => {\n      if (settled) return;";
 const finish = "    }, pollMs);\n  });\n\n  return { state, recordLog, recordProgress, guard };";
 const pairs = [
+  ["            logPath: state.logPath || __life.logPath || null,\n            logSize: state.logSize >= 0 ? state.logSize : null",
+    "            logPath: state.logPath || __life.logPath || null,\n            finalizerRc: state.finalizerRc,\n            logSize: state.logSize >= 0 ? state.logSize : null"],
   [String.raw`const match = value.match(/([A-Za-z]:(?:\\\\|\/)[^"'<>|]*?mcp_stata_[^"'<>|]*?\.log)/i);`,
     String.raw`const match = value.match(/(?:^|[\s"'=:])((?:[A-Za-z]:[\\/]|\/)[^"'<>|\r\n\t]*?[\\/]?mcp_stata_[^"'<>|\\/\r\n\t ]+\.log)(?=$|[\s"',;)])/i);`],
   ["      __codexResolveBaseResultIfReady();\n    }, (error) => {", `      const decision = globalThis.__codexExecutionAdapter.transportSettlementDecision(

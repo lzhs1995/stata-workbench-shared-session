@@ -93,7 +93,8 @@ function protectDynamicGraphNames(source) {
     },
   );
   if (count > 0) {
-    code = `local ${macroName} name\n${code}\ncapture macro drop ${macroName}\n`;
+    // Stata addresses local foo as _foo in the macro table.
+    code = `local ${macroName} name\n${code}\ncapture macro drop _${macroName}\n`;
   }
   return { code, count, macroName: count > 0 ? macroName : null };
 }

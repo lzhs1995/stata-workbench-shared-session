@@ -89,6 +89,26 @@ async function checkWakeup() {
     assert.equal(late.bridge.lifecycle.perRunCompletionMarkerVerified,true);
     assert.equal((await late.guard).completionMarkerVerified,true);
     assert.equal(late.timers.size,0);
+    for (const rc of [459, 9]) {
+      const logText = `{res}___CODEX_RUN_RC_alpha___=${rc}\n{res}${marker}\n`;
+      fs.writeFileSync(logPath, logText);
+      const f = fixture("alpha", Promise.resolve({ success:true, rc:0, raw:{rc:0}, logPath }));
+      const out = await f.guard;
+      assert.equal(out.rc,rc);
+      assert.equal(out.success,false);
+      assert.equal(out.hasError,true);
+      assert.equal(out.error.rc,rc);
+      assert.equal(out.raw.rc,0);
+      assert.equal(f.timers.size,0);
+      const classify = require("./stata_error_outcome_core").classify;
+      const input = {runId:"alpha", result:out, lifecycle:f.bridge.lifecycle, logPath, logText,
+        completionMarker:marker, error:out.error};
+      assert.equal(classify(input).stataRc,rc);
+      for (const delta of [{cancelled:true}, {runId:"beta"}, {logText:logText + marker},
+        {logText:marker}, {logText:logText.replace("=" + rc, "=111")}, {logPath:logPath+".other"}]) {
+        assert.equal(classify({...input,...delta}).confirmed,false);
+      }
+    }
     const failed = fixture("alpha", Promise.resolve({ success: false, rc: 111 }));
     failed.watch.recordLog(marker);
     assert.equal((await failed.guard).rc, 111);

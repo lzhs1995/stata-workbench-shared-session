@@ -110,6 +110,17 @@ function classify(input = {}) {
     reasons.push("log-not-bound-to-run");
   }
   if (typeof input.logText !== "string" || input.logText.length === 0) reasons.push("log-missing");
+  // A finalizer can report failure even after a successful task_done. Require
+  // the watchdog's verified result AND matching evidence in this run's log.
+  // Unbound, cancelled, or ordinary transport failures retain the original rules.
+  if (!reasons.length && result.completionMarkerVerified === true &&
+      positiveInt(result.finalizerRc) !== null && result.finalizerRc !== 1 &&
+      result.rc === result.finalizerRc && result.success === false && result.hasError === true) {
+    const inspected = require("./execution_lifecycle_core").inspectLogText(input.logText, input.runId);
+    if (inspected.finalizerReturnCodeVerified && inspected.rc === result.finalizerRc) {
+      return { confirmed: true, stataRc: inspected.rc, mcpRc: result.raw?.rc ?? null, reasons: [] };
+    }
+  }
   if (markerPrinted(input.logText, input.completionMarker)) reasons.push("completion-marker-present");
   const fromLog = lastReturnCode(input.logText);
   const mcp = result ? mcpReturnCode(result) : { rc: null, reason: "mcp-rc-missing" };

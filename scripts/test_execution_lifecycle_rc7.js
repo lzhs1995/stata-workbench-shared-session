@@ -328,5 +328,16 @@ check("verified transport result preserves base fields and log evidence", () => 
   assert.strictEqual(result.completionMarkerVerified, true);
 });
 
+check("verified finalizer failures win over a zero transport without replacing diagnostics", () => {
+  const error = { message: "original" };
+  for (const rc of [459, 9]) {
+    const v = core.verifiedTransportResult({ success: true, rc: 0, error }, { finalizerRc: rc });
+    assert.deepStrictEqual([v.success, v.hasError, v.rc, v.error], [false, true, rc, error]);
+  }
+  for (const rc of [0, undefined, null, "459", NaN, 9.5]) {
+    assert.strictEqual(core.verifiedTransportResult({ success: true, rc: 0 }, { finalizerRc: rc }).rc, 0);
+  }
+});
+
 if (failed) process.exit(1);
 console.log("EXECUTION_LIFECYCLE_RC7_PASS");

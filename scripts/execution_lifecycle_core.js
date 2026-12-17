@@ -417,12 +417,18 @@ function perRunLogCompletionDecision(input = {}) {
 }
 
 function verifiedTransportResult(result = {}, evidence = {}) {
-  return {
+  const verified = {
     ...result,
     logPath: result.logPath || evidence.logPath || null,
     logSize: result.logSize == null ? evidence.logSize : result.logSize,
     completionMarkerVerified: true,
   };
+  // Only the per-run disk inspector populates finalizerRc. A successful
+  // transport cannot turn a verified Stata failure into a successful run.
+  const rc = evidence.finalizerRc;
+  if (!Number.isInteger(rc) || rc === 0) return verified;
+  return { ...verified, success: false, hasError: true, rc, finalizerRc: rc,
+    error: result.error || { message: `Stata error r(${rc})`, rc } };
 }
 
 function findRunLog(input = {}) {
