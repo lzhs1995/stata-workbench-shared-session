@@ -197,81 +197,91 @@
 
 ## 相关项目
 
-本项目派生自 tmonk/stata-workbench。它与 tmonk/stata-workbench、hanlulong/stata-mcp 和
-Stata All in One（SAiO）面向同一批用户：在 VS Code 里用 Stata、也想让 AI agent 运行 Stata 的人。
-本仓库不是其中任何一个的 GitHub fork。
+本项目派生自 tmonk/stata-workbench。它与 tmonk/stata-workbench、hanlulong/stata-mcp、
+Stata All in One（SAiO）及 mhjung0822/stata-mcp 面向同一批用户：在本机运行 Stata，并希望 AI agent
+与自己协同分析的研究者。本仓库不是其中任何一个的 GitHub fork。
 
-<p align="center"><img src=".github/assets/related-projects.png" width="100%" alt="图 3 第 1 区：tmonk/stata-workbench 是代码来源，并注明部分内容派生自 hanlulong/stata-mcp；tmonk/mcp-stata 是 Stata 服务；hanlulong/stata-mcp 是设计对比；派生自 Stata Outline 的 SAiO 被参考了功能设计与 README 结构，未复制代码。第 2 区：tmonk/stata-workbench 中人和 agent 使用两个 Stata 进程；hanlulong/stata-mcp 中不带 session_id 的调用进入编辑器的 default 会话，具名会话有自己的 worker；SAiO 的 Console 与 AI Skill 是两套运行时；本项目中二者使用每个窗口里同一个可见会话"></p>
-<p align="center">图 3. 同类项目的来源关系，以及人和 agent 的命令在哪里运行（2026-12-08 核对）</p>
+> **实测方法与分批结果摘要（StataNow 19.5 MP · Build 12 实测 53 工作流 + Build 13 实测 9 工作流）：**
+> [简体中文结果摘要 (`docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.zh-CN.md`)](docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.zh-CN.md) ·
+> [English Summary (`docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.md`)](docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.md) ·
+> [机器可读 JSON 与 GitHub 元数据快照 (`docs/benchmarks/BENCHMARK-SUMMARY-20261218.json`)](docs/benchmarks/BENCHMARK-SUMMARY-20261218.json)
+
+<p align="center"><img src=".github/assets/related-projects.png" width="100%" alt="图 3 第 1 区：hanlulong/stata-mcp、tmonk/mcp-stata、tmonk/stata-workbench、SAiO 0.3.18、mhjung0822/stata-mcp 0.15.0 与 IMNMV/ClaudeR 的谱系关系。第 2 区：tmonk/stata-workbench（外接 stdio MCP 时）与 SAiO + Stata-AI-Skill 将外部 agent 运行时与人的会话隔离；hanlulong/stata-mcp 在省略 session_id 时与编辑器共用 default worker、传具名 session_id 时各自隔离（不在交互终端展示归属卡片，也无运行前检查点还原）；mhjung0822/stata-mcp 0.15.0 共享原生 StataMP 桌面 GUI 内存（未见运行前状态恢复机制）；本项目（v0.2.2 候选版）在每个普通 VS Code 窗口共享一个可见 Stata 会话，具备 Build 12 已保存未修改基线上 110/110 API Stop TSV 探针还原、1.36–1.54 s 描述性热调用客户端中位数、64K–2M 五档编号载荷及 log close _all 尾标保留、macOS 经 SVG 转 sips 的 PNG 兼容导出、Build 13 8 份 putdocx 插图专项与 propose-edit 只写 Diff 门禁"></p>
+<p align="center">图 3. 同类项目的来源关系，以及人和 agent 的命令在哪里运行（2026-12-18 核对 · <a href=".github/assets/related-projects.png">查看高清 PNG</a> · <a href=".github/assets/related-projects.svg">SVG</a>）</p>
 
 | 项目 | 关系 |
 | --- | --- |
 | [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench) | 代码来源。本项目是它在 AGPL-3.0-or-later 下的派生发行版，不是 GitHub fork。沿用其 Stata Terminal、Data Browser 及基础命令/设置，并在同一命名空间新增 `startSession`、`visibleBridgePort`、`minimumFreeDiskGiB`、`runtimeRoot` 与 `sourcePathMappings` |
 | [tmonk/mcp-stata](https://github.com/tmonk/mcp-stata) | 本项目运行的 Stata 服务（`mcp-stata` 1.26.1，每个窗口一份私有运行时副本）；tmonk/stata-workbench 也用它 |
 | [hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp) | 设计对比，以及早期 Windows 对比脚本（[早期 Windows 工具](docs/LEGACY_WINDOWS.md)）。tmonk/stata-workbench 注明其中部分内容派生自它 |
-| [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one)（SAiO） | 参考其功能设计与 README 结构，未复制代码；本文的「功能」「架构」两节沿用它的版式 |
-| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR)（R · RStudio） | 本项目参考了 ClaudeR 共享实时统计会话的设计。ClaudeR 在 RStudio 会话的 `.GlobalEnv` 中[同步执行 R 代码](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/R/ui.R)。未复制代码。[软件包许可](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/DESCRIPTION) · `MIT + file LICENSE` · ★ 381（2026-12-08） |
+| [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one)（SAiO） | 参考其功能设计与 README 结构，未复制任何代码或二进制；本文的「功能」「架构」两节沿用它的版式 |
+| [mhjung0822/stata-mcp](https://github.com/mhjung0822/stata-mcp)（`0.15.0`） | 实测对标的原生桌面 GUI 共享会话同伴（`2bd0933`，`NOASSERTION` 自定义许可）。挂载原生 `StataMP` 桌面窗口共享内存（隔离三进程空闲 RSS `157.4–157.5 MiB`、压测后单次 `240.94 MiB`；同轮忙态 `getHelp` 桥内 `109.68 / 128.29 ms`、客户端 `990 / 2,188 ms`，历史独立 GUI 探针 `7.13 ms`）。配套[操作技能](https://github.com/lzhs1995/stata-workbench-shared-session-skill)的四级路由候选方案（`0.1.0-dev.11`，`v0.2.2` 兼容性待签发）仅在隔离根目录、只读前提下将其用于 Tier-1 轻探查（`< 10` 条无副作用命令、单请求 `< 262,144` UTF-8 字节、`< 30 s`、零写盘/导图）；未复制任何代码或二进制 |
+| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR)（R · RStudio） | 共享活统计会话的设计参考。ClaudeR 在 RStudio 会话的 `.GlobalEnv` 中求值[同步 R 代码](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/R/ui.R)；未复制代码。[包许可证](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/DESCRIPTION) · `MIT + file LICENSE`（GitHub API：`NOASSERTION`）· ★ 386（`2026-12-18T17:28:34Z`） |
 
 tmonk/stata-workbench、hanlulong/stata-mcp、SAiO 与 IMNMV/ClaudeR 均在 [NOTICE](NOTICE) 致谢。
 
 ### 相同点
 
-- 四者都是 VS Code 扩展，在编辑器里调用本机有许可的 Stata，运行整份 `.do` 文件或选中内容。
-- 都在 VS Code 里显示 Stata 输出，都有数据查看器，都能显示图形。
-- 都让 AI agent 运行 Stata：经 MCP（tmonk、hanlulong）、经独立的 AI Skill 服务（SAiO），
-  或经本项目的 `workbench_agent.py`。
-- 本项目与 tmonk/stata-workbench 还共用 `mcp-stata` 后端、Terminal 和 Data Browser、
-  `stataMcp.*` 设置和 AGPL 许可证。
+- 五款工具均调用本机已获许可的 Stata，并允许 AI agent 执行 Stata 命令。
+- 其中四款（本项目、`tmonk/stata-workbench`、`hanlulong/stata-mcp` 与 `SAiO`）是 VS Code 扩展，在编辑器内显示输出、数据与图形；`mhjung0822/stata-mcp` 则直接挂载 Stata 原生桌面 GUI。
+- **活内存共享路径区分**：`mhjung0822/stata-mcp 0.15.0` 直接挂载 Stata 原生桌面 GUI；本项目在每个普通 VS Code 窗口内共享一个可见 Stata 会话并提供运行前检查点 `Stop` 还原与只写 Diff 门禁；`hanlulong/stata-mcp` 允许省略 `session_id` 的请求进入 `"default"` HTTP worker（不含终端归属卡片与运行前状态还原），而具名会话、`SAiO` + `Stata-AI-Skill` 及外接 stdio 的 `tmonk/stata-workbench` 则运行在各自独立进程中。
 
 ### agent 的命令在哪里运行
 
 - **tmonk/stata-workbench。** agent 的 MCP 客户端自己启动一个 stdio `mcp-stata`（`uvx`），
-  agent 因此在第二个 Stata 进程里工作，内存与人的会话分开；人的数据和估计结果要经已保存的文件才能传过去。
+  agent 因此在第二个 Stata 进程里工作，内存与人的会话分开；写盘 `.dta` 仅在磁盘上传递数据集观测与标签，活 `frames`、宏与活动 `e(b)` 在两进程间彼此独立（除非另行导出或重新估计）。
 - **hanlulong/stata-mcp。** `localhost:4000` 上的一个服务器按 ID 运行会话。编辑器的运行使用
   `"default"` 会话；不带 `session_id` 的 MCP 调用也进入这个会话；具名会话有自己的 Stata worker
-  进程和自己的数据、宏（多会话模式默认开启，最多 100 个会话，每个约 200–300 MB）。
+  进程和自己的数据、宏（多会话模式默认开启，`src/session_manager.py` 配置上限 `max_sessions=100`，每进程约 200–300 MB；本报告未实测 100 路并发）。
 - **SAiO 0.3.18**（`5153089` 的 `package.json`；GitHub 最新 release 仍是 0.3.17）。
   Embedded Console 运行在 Node.js worker 里，由 C++ 插件加载 Stata 库。
   AI Skill 是另一条路线：默认 `127.0.0.1:19522`（`Stata-AI-Skill`）上的本地 Rust 服务，串行 worker 经 FFI 加载 Stata 库，
   独立于 VS Code 扩展。
-- **本项目。** 人和 agent 在每个窗口那一个可见会话里轮流运行。agent 从人的状态接着做，反之亦然；
-  人看得到 agent 的运行，可以停止它，并审阅它的改稿。
+- **mhjung0822/stata-mcp 0.15.0。** 本地 Go MCP 服务挂载已打开的原生 `StataMP` 桌面 GUI 窗口；
+  人在原生命令行与 AI 经 MCP 调用共享同一活内存（隔离三进程空闲 RSS `157.4–157.5 MiB`、压测后单次 `240.94 MiB`；同轮忙态 `getHelp` 桥内 `109.68 / 128.29 ms`、客户端 `990 / 2,188 ms`，历史 GUI 探针 `7.13 ms`），
+  未见运行前检查点状态恢复机制，也无 VS Code 源码改稿 Diff 门禁。
+- **本项目（`v0.2.2` 候选版）。** 人和 agent 在每个普通 VS Code 窗口那一个可见会话里轮流运行（至多 2 个隔离窗口）。
+  agent 直接接力人的活内存 `frames` 与 `e(b)`；人实时观看输出流，可按 `Stop` 中断（`Build 12` 在已保存未修改基线上实测 API `Stop` **`110/110` 行 TSV 状态探针全匹配**并暂停会话直至显式 `continue`），
+  并在只写不跑的 Diff 视图中审阅 `.do` 改稿。
 
-### 不同点
+### 不同点（2026-12-18 核对）
 
-以下链接按表格从左到右的顺序列出各默认分支在台北时间 2026-12-08 日末的提交。提交日期采用 UTC。 [634ae2b](https://github.com/lzhs1995/stata-workbench-shared-session/commit/634ae2b41f6383264c45aa1cd93444f05e4678ad) · [d36f7be](https://github.com/tmonk/stata-workbench/commit/d36f7be03711fe47eb5c7cecc0048f0fa49ab825) · [5b053cb](https://github.com/hanlulong/stata-mcp/commit/5b053cb63e7dfaa095a495fc8fc45683530b213b) · [5153089](https://github.com/ZihaoVistonWang/stata-all-in-one/commit/51530896cdb209f2c0db657009ee1f545c21464e)
+以下链接按表格列顺序对应 `2026-12-18T17:28:34Z` GitHub REST API 快照采集的各仓库默认分支提交（提交日期按 UTC；`tmonk/mcp-stata` 为 [a2f9c4a](https://github.com/tmonk/mcp-stata/commit/a2f9c4abc2c7662e73684f8cf954895c6806ea27)，`2026-05-11`，★ 93）：[fb31e67](https://github.com/lzhs1995/stata-workbench-shared-session/commit/fb31e67c87dae733c27e4a851a12a9ac2aa8b04b) · [2bd0933](https://github.com/mhjung0822/stata-mcp/commit/2bd093323f557d7f11580559bf7cde5adfa097c6) · [d36f7be](https://github.com/tmonk/stata-workbench/commit/d36f7be03711fe47eb5c7cecc0048f0fa49ab825) · [5b053cb](https://github.com/hanlulong/stata-mcp/commit/5b053cb63e7dfaa095a495fc8fc45683530b213b) · [5153089](https://github.com/ZihaoVistonWang/stata-all-in-one/commit/51530896cdb209f2c0db657009ee1f545c21464e)。
 
-| | 本项目 | tmonk/stata-workbench | hanlulong/stata-mcp | SAiO |
-| --- | --- | --- | --- | --- |
-| 许可证 | AGPL-3.0-or-later | AGPL-3.0-or-later | MIT | MIT |
-| GitHub 星标（2026-12-08） | 1 | 33 | 538 | 51 |
-| 默认分支最近提交 | 2026-12-07 | 2026-05-10 | 2026-11-07 | 2026-11-27 |
-| 安装 | 已审阅的 VSIX（0.2.1 候选版，未发布）；更早的 pre-release 在 GitHub Releases | VS Code Marketplace、Open VSX | VS Code Marketplace、Open VSX、GitHub Releases | VS Code Marketplace、Open VSX、GitHub Releases |
-| 平台（按各自文档） | macOS、Windows；0.2.1 验收未完成；Linux 未验证 | macOS、Windows、Linux | Windows、macOS、Linux | macOS、Windows；Linux 经 Remote-SSH（x86_64，仅 Embedded Console） |
-| Stata 后端 | `mcp-stata` 1.26.1，每个窗口一份私有副本（`pystata`） | 经 `uvx` 运行 `mcp-stata` | 扩展启动的 MCP 服务器（需要 `uv`） | Node.js worker 和加载 Stata 库的 C++ 插件 |
-| agent 怎样运行 Stata | `tools/workbench_agent.py` → 经鉴权的本机回环 bridge → 该窗口里已打开的会话 | agent 的 MCP 客户端自己启动一个 stdio `mcp-stata` | 经 HTTP 连 `localhost:4000` 的 MCP；default 会话或具名会话 | AI Skill：运行时独立于扩展的本地 Rust 服务 |
-| 并行会话 | 两个，每个窗口一个 | 每个 MCP 宿主各自启动 `mcp-stata` | 最多 100 个具名会话 | Console 与 AI Skill 是两套运行时 |
-| 编辑器语言支持 | 无；需搭配 Stata 语言扩展 | 语法高亮 | 语法高亮 | 高亮、补全、悬停帮助、大纲 |
-| 数据查看器 | Data Browser | Data Browser（Apache Arrow） | 可用 `if` 筛选的 Data Viewer | Data Viewer；不开 Stata 也能打开 `.dta` |
-| 图形 | Terminal 缩略图和 Stata Graphs 面板 | 图形卡片 | VS Code 面板或浏览器 | 在 Embedded Console 里 |
+| | 本项目（`v0.2.2` 候选） | `mhjung0822/stata-mcp`（`0.15.0`） | `tmonk/stata-workbench` | `hanlulong/stata-mcp` | `SAiO`（`5153089` 为 `0.3.18`） |
+| --- | --- | --- | --- | --- | --- |
+| 许可证 | `AGPL-3.0-or-later` | 自定义许可（`NOASSERTION`） | `AGPL-3.0-or-later` | `MIT` | MIT + 第三方说明（`NOASSERTION`） |
+| GitHub 星标（2026-12-18） | 2 | 2 | 33 | 539 | 52 |
+| 默认分支最近提交（UTC） | 2026-12-16（`fb31e67`） | 2026-12-13（`2bd0933`） | 2026-05-10（`d36f7be`） | 2026-11-07（`5b053cb`） | 2026-11-27（`5153089`） |
+| 人与外部 AI 活内存共享 | **是**（1 个普通 VS Code 窗口 = 1 个共享会话，`<= 2` 窗） | **是**（共享原生 `StataMP` 桌面 GUI） | **外接 MCP 另起独立 stdio 进程** | **省略 `session_id` 共用 `"default"`；具名 ID 各自隔离（配置上限 `100`）** | **否**（Console 与 Rust AI Skill 为两套运行时） |
+| 中途 `Stop` 与状态还原 | **已保存未修改基线上 `110/110` API `Stop` TSV 探针还原（`B12`，`EXECUTION_UNCONFIRMED_NO_RETRY`，暂停至 `continue`）** | **未见状态恢复机制**（本地桥未暴露 `Stop`；历史 GUI `202` `3->8->12`，另次 GUI `Break` `3->5->5` `0 real changes`） | 基础中断；无检查点还原 | 停止执行；无检查点还原 | 控制台中断；无检查点还原 |
+| 热调用客户端中位数（`StataNow 19.5 MP`） | **轻量 `1,538 ms`（`n=10`）/ 十万行回归 `1,356 ms`（`n=5`）（`B12`，描述性）** | **轻量 `1,292 ms`（`n=10`）/ 十万行回归 `1,911 ms`（`n=5`）**（桥内 `423 / 552 ms`） | stdio 交互（本组 `未同载荷对跑`） | HTTP worker（本组 `未同载荷对跑`） | 内嵌 C++ / Rust（本组 `未同载荷对跑`） |
+| 编号大载荷与 `log close _all` | **`64K–2M` 五档编号载荷（`0` 粘连行，`B12`）+ `log close _all` 保留尾标** | **`64K–256K` 通过；本地桥 `1 MiB` 上限；`log close _all` 缺尾标** | 上游 stdio 流 | 文件/流日志 | 独立服务输出 |
+| macOS 命名 `PNG`/`SVG` 与 `putdocx` | **`B12` 命名导图全矩阵（SVG→`sips` `PNG` & `SVG`）；`B13` `D3` 冒烟 + `8` 份 `putdocx` / `10` 图** | `SVG` 通过 + `566–604 B` JSON；**GUI 直导 `PNG` 返 `r(1)`** | 图形产物卡片（`d36f7be` `src/artifact-utils.js`；本组 `未测`） | 作用域导出 | 内嵌控制台预览 |
+| `.do` 源码改稿门禁（`propose-edit`） | **只写 VS Code Diff（`Accept` 仅写盘不自动运行；离线 `14` Diff 单测 + `16` UI 检查）** | `不适用` | 无 | 无 | 无 |
+| 忙态帮助与观测内存 | `W1`（`0.2.1`）宿主+后端约 `~1.32 GiB`（`B12`/`B13` 未复采 RSS；`+5s`/`+30s` `0` 残留；本地 `.sthlp` 帮助计划纳入 `v0.3`） | **忙态 `getHelp` 桥内 `109.7 / 128.3 ms`（客户端 `990 / 2,188 ms`；历史 GUI `7.13 ms`）；空闲 `157.4–157.5 MiB` / 压测后 `240.94 MiB` RSS** | VS Code + 双 `mcp-stata` | 每 worker `~200–300 MB`（文档值） | 中文/拼音补全、`**#` 大纲、免起 Stata 读 `.dta` |
 
-本项目多出来的：每个窗口一个人和 agent 轮流使用的可见会话，双方都不必经文件转交数据；每次 agent
-运行前的令牌和身份检查；每次运行最多一次 POST、不自动重新提交；经核验恢复 agent 运行检查点后才判定暂停的 Stop；
-Accept 只写入的审阅 diff；每次运行一份私有回执。
+### 本项目分批实测确认的 5 项能力（`v0.2.2` 候选版 `Build 12` 与 `Build 13`）
 
-本项目缺少的：编辑器语言功能（高亮、补全、大纲、悬停帮助）、Marketplace 或 Open VSX 条目、
-正式版、Linux 测试，以及两个以上的并行会话。同一会话里的运行轮流进行，人的命令运行时 agent 要等。
-其他项目各有取舍：hanlulong/stata-mcp 提供大量相互隔离的会话，SAiO 的 AI Skill 不依赖 VS Code 也能用，
-tmonk/stata-workbench 让 agent 的 Stata 进程与人的分开。
+1. **运行前检查点 `Stop` 状态探针还原（`Build 12` 实测 `110/110` TSV 探针全匹配）** —— 在已保存、未修改的 10 万行基线上，A/B 两轮 API `Stop`（`stopByPerson=false`）后 worker 返回 `EXECUTION_UNCONFIRMED_NO_RETRY`，会话保持暂停直至显式执行 `continue`，`110/110` 行 TSV 探针全部还原：活动帧/`c(filename)`/`c(changed)`、`datasignature`、中文标签、前 `1,000` 行 `y` 值、辅助帧 `fr_aux`、活动模型及已存模型 `m1`/`m2`（`e(cmd)`、`e(depvar)`、`e(N)`、`e(b)`、`e(V)`、10 万行 `e(sample)` 掩码）、`$WB_JOINT_TAG` 与 `scalar(__joint_nonce)`（人工 UI `Stop` 的 `STOPPED_NO_RETRY` 条件、未纳入探针的一般 `r()`/随机种子/任意矩阵及外部磁盘写入不在该探针范围内）。
+2. **热调用客户端中位耗时跨批描述性对比（`Build 12` 客户端中位数 `1,356–1,538 ms`）** —— 跨批次分块顺序测量下，`s1_light.do` 客户端中位数由 `v0.2.1` 的 `5,218.03 ms` 变为 `Build 12` 的 `1,537.97 ms`（`n = 10`，`-70.53%`），10 万行回归 `s1_reg.do` 由 `5,208.61 ms` 变为 `1,356.32 ms`（`n = 5`，`-73.96%`）。`v0.2.2` 实现了精确完成标记直通释放并保留预运行检查点（跨批描述性对比，不单独归因于单一机制）。
+3. **`64K–2M` 编号载荷比对与 `log close _all` 尾标保留（`Build 12`）** —— 剔除命令回显并仅剥除起始 SMCL `{txt}` 前缀、保留原换行（不做断行修复）后，至 `2 MiB` 五档 UTF-8 编号载荷字面字节全部匹配（`joined = 0/0/0/0/0`），且在 `discard`、`clear all`、`log close _all` 后均保留 `1/1` 非回显尾标。
+4. **macOS 命名 `PNG`/`SVG` 导出（`Build 12` + `Build 13` 冒烟）与私有暂存 `putdocx`（`Build 13`）** —— `Build 12` 经 `scripts/mac/png_compat_transform.js`（SVG→`sips` PNG）与原生 SVG 通过正反序、引号/动态宏、单双空格相邻路径及无 `replace` `r(602)` 全矩阵；更新辅助脚本后，`Build 13` 通过 `D3` 多空格 PNG/SVG 冒烟，并实测 `8` 份新建 `putdocx` 报告（`10` 张内嵌 PNG/SVG 图 + `1` 份保留 `r(602)` 对照）在 `0700` 私有目录中逐字节匹配，所测 `c(rngstate)` 零变化。
+5. **只写 `propose-edit` Diff 门禁、`20 GB` `fs.statfsSync` 磁盘准入保护与 `AGPL-3.0-or-later` 开源可核查** —— 离线通过 `14` 项 Diff 单测（属 `8 + 20 + 14 = 42` 项 Mac 验收程序脚本检查）+ `16` 项 VSIX UI 检查；`Build 12` 与 `Build 13` 运行前后观测的 `ado/plus` 目录 `695` 项清单摘要一致（`Build 12`/`Build 13` 未独立采样 `profile.do`；`W1` 两个受查 `profile.do` 路径在前后采样点均不存在），`0600`/ACL 本机令牌鉴权，关窗后 `+5s` 与 `+30s` 观测时点均为 `0` 残留 Mac Stata 进程或端口。
 
-来源（2026-12-08 读取）：[tmonk/stata-workbench](https://github.com/tmonk/stata-workbench#readme)、
-[tmonk/mcp-stata](https://github.com/tmonk/mcp-stata#readme)、
-[hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp#readme)、
-[SAiO](https://github.com/ZihaoVistonWang/stata-all-in-one#readme) 的 README、LICENSE 和仓库元数据；
+有意识留给生态协作与下一阶段计划的部分：静态 `.do` 语法高亮、中文补全与 `**#` 大纲当前推荐搭配 Stata 语言扩展协同使用（零引擎 `.sthlp` 忙态帮助、`sfi` `/inspect` 与零引擎 `.dta` 只读预览计划纳入 `v0.3`）。在配套[操作技能仓](https://github.com/lzhs1995/stata-workbench-shared-session-skill)中，四级路由候选方案（`0.1.0-dev.11`，`v0.2.2` 兼容性待签发；当前 `main` 绑定 `0.2.1`）严格限定仅在隔离根目录、只读前提下（`< 10` 条无副作用命令、单请求 `< 262,144` UTF-8 字节、`< 30 s`、零写盘/导图）将 Tier-1 轻探查交由 `mhjung0822/stata-mcp 0.15.0`，其余有状态/导图/改稿的 Tier-2 工作流交由本项目。
+
+来源（2026-12-18 核对，GitHub REST API 快照 `2026-12-18T17:28:34Z` 详见 [`docs/benchmarks/BENCHMARK-SUMMARY-20261218.json`](docs/benchmarks/BENCHMARK-SUMMARY-20261218.json)）：[tmonk/stata-workbench](https://github.com/tmonk/stata-workbench#readme)（`d36f7be`）、
+[tmonk/mcp-stata](https://github.com/tmonk/mcp-stata#readme)（`a2f9c4a`）、
+[hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp#readme)（`5b053cb`）、
+[SAiO](https://github.com/ZihaoVistonWang/stata-all-in-one#readme)（`5153089`）、
+[mhjung0822/stata-mcp](https://github.com/mhjung0822/stata-mcp#readme)（`0.15.0` @ `2bd0933`）与
+[IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR#readme)（`4bd96b2`）的 README、许可/包元数据及固定提交；
 hanlulong 在 `5b053cb` 的 `src/session_manager.py`、`src/stata_mcp_server.py` 和 `src/extension.js`；
 SAiO 在 `5153089` 的[架构说明](https://github.com/ZihaoVistonWang/stata-all-in-one/blob/main/architecture/ARCHITECTURE.md)
-和更新日志；以及 [Stata-AI-Skill](https://github.com/ZihaoVistonWang/Stata-AI-Skill#readme) 的 README。
-星标数会变。
+和更新日志；[Stata-AI-Skill](https://github.com/ZihaoVistonWang/Stata-AI-Skill#readme) 的 README；以及本仓库
+[实测方法与分批结果摘要](docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.zh-CN.md)。
+星标数会随时间变化。
 
 ## 候选版身份
 

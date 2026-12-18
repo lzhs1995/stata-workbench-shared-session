@@ -1,0 +1,217 @@
+{
+  "schema": "stata-workbench-public-benchmark-summary/1.2",
+  "documentScope": "Method and batch-result summary (not a standalone full reproduction archive; individual run logs and harness wrappers are summarized by SHA-256 and counts)",
+  "checkedDate": "2026-12-18",
+  "repositoryMetadataSnapshot": {
+    "capturedAtUtc": "2026-12-18T17:28:34Z",
+    "stataOutlineSupplementUtc": "2026-12-18T17:36:47Z",
+    "source": "GitHub REST API v3 + pinned repository manifest/LICENSE inspection",
+    "repositories": [
+      {
+        "repository": "lzhs1995/stata-workbench-shared-session",
+        "defaultBranch": "main",
+        "headSha": "fb31e67c87dae733c27e4a851a12a9ac2aa8b04b",
+        "headCommitUtc": "2026-12-16T21:41:39Z",
+        "stars": 2,
+        "manifestLicense": "AGPL-3.0-or-later",
+        "githubApiLicense": "AGPL-3.0"
+      },
+      {
+        "repository": "mhjung0822/stata-mcp",
+        "defaultBranch": "main",
+        "headSha": "2bd093323f557d7f11580559bf7cde5adfa097c6",
+        "headCommitUtc": "2026-12-13T14:19:17Z",
+        "stars": 2,
+        "manifestLicense": "Custom license (redistribution & reverse-engineering restrictions)",
+        "githubApiLicense": "NOASSERTION"
+      },
+      {
+        "repository": "tmonk/stata-workbench",
+        "defaultBranch": "main",
+        "headSha": "d36f7be03711fe47eb5c7cecc0048f0fa49ab825",
+        "headCommitUtc": "2026-05-10T10:21:53Z",
+        "stars": 33,
+        "manifestLicense": "AGPL-3.0-or-later",
+        "githubApiLicense": "AGPL-3.0"
+      },
+      {
+        "repository": "tmonk/mcp-stata",
+        "defaultBranch": "main",
+        "headSha": "a2f9c4abc2c7662e73684f8cf954895c6806ea27",
+        "headCommitUtc": "2026-05-11T08:17:45Z",
+        "stars": 93,
+        "manifestLicense": "AGPL-3.0-or-later",
+        "githubApiLicense": "AGPL-3.0"
+      },
+      {
+        "repository": "hanlulong/stata-mcp",
+        "defaultBranch": "main",
+        "headSha": "5b053cb63e7dfaa095a495fc8fc45683530b213b",
+        "headCommitUtc": "2026-11-07T18:52:23Z",
+        "stars": 539,
+        "manifestLicense": "MIT",
+        "githubApiLicense": "MIT"
+      },
+      {
+        "repository": "ZihaoVistonWang/stata-all-in-one",
+        "defaultBranch": "main",
+        "headSha": "51530896cdb209f2c0db657009ee1f545c21464e",
+        "headCommitUtc": "2026-11-27T09:10:44Z",
+        "stars": 52,
+        "manifestLicense": "MIT + third-party notices in LICENSE (package.json 0.3.18; latest Release 0.3.17)",
+        "githubApiLicense": "NOASSERTION"
+      },
+      {
+        "repository": "IMNMV/ClaudeR",
+        "defaultBranch": "main",
+        "headSha": "4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5",
+        "headCommitUtc": "2026-11-19T16:00:52Z",
+        "stars": 386,
+        "manifestLicense": "MIT + file LICENSE (DESCRIPTION)",
+        "githubApiLicense": "NOASSERTION"
+      },
+      {
+        "repository": "ZihaoVistonWang/stata-outline",
+        "defaultBranch": "main",
+        "headSha": "89c856e792b496d1983f17177f4a5a711a612fb7",
+        "headCommitUtc": "2026-03-26T13:23:52Z",
+        "stars": 2,
+        "manifestLicense": "Unspecified",
+        "githubApiLicense": "NOASSERTION"
+      }
+    ]
+  },
+  "testEnvironment": {
+    "platform": "macOS Apple Silicon (Darwin arm64)",
+    "stataEngine": "StataNow 19.5 MP",
+    "payloadComposition": "30 frozen synthetic/sysuse-auto scripts in PAYLOAD-MANIFEST-v2 (SHA-256 083db3d059609a376642e4437d8878a8d402c7aaedf50f21e5d936b58b7b3288; raw bytes matched 32/53 workflows in Build 12 and 0/9 in Build 13), plus 21 wrapper/targeted regression workflows in Build 12 and 9 targeted putdocx/graph workflows in Build 13",
+    "measurementDesign": "Block-sequential execution per tool across separate batches (Arm M & Arm W1 in joint run; Build 12 in separate regression batch; Build 13 in DOCX/graph delta batch; 2 warmup runs discarded per S1 block; non-randomized; descriptive medians & nearest-rank P90s without single-factor causal attribution)"
+  },
+  "evaluatedBuilds": {
+    "build12": {
+      "manifestVersion": "0.2.2",
+      "buildId": "build-12",
+      "internalBranchTag": "release/v0.2.2-build12-rc",
+      "gitCommit": "72a748715b72f04a1b5855e03f722ec6ea4d8c88",
+      "extensionJsSha256": "f742d8510cb856755042e8a62fa0957ca7eebec1484a19ee8a551d305a8646a0",
+      "vsixSha256": "9d12d41005ec279970d81889eb18b4fbf8dd3c6680728734110ec09cdfa4640d",
+      "vsixArchiveEntries": 482,
+      "liveMacWorkflows": 53,
+      "frozenManifestExactByteMatches": 32,
+      "wrapperOrTargetedWorkflows": 21,
+      "outcomeBreakdown": "50 PASS_VISIBLE_SHARED_RUN, 2 API Stop workflows (stopByPerson=false, worker verdict EXECUTION_UNCONFIRMED_NO_RETRY, session paused until explicit continue, 110/110 TSV state-probe rows matched on saved unmodified baseline), 1 intentional exit 459 STATA_ERROR_CONFIRMED check; 1 POST per workflow, 0 automatic retries"
+    },
+    "build13": {
+      "manifestVersion": "0.2.2",
+      "buildId": "build-13",
+      "internalBranchTag": "release/v0.2.2-build13-rc",
+      "gitCommit": "44ca389b85079d10224e3a7e2b69a66ee82914e1",
+      "extensionJsSha256": "f742d8510cb856755042e8a62fa0957ca7eebec1484a19ee8a551d305a8646a0",
+      "vsixSha256": "26efc9b72ccea6679b11363abbaa552aa0de18340b50bb8d6c5afdc35e656ebf",
+      "vsixArchiveEntries": 482,
+      "vsixChangedMembersFromBuild12": [
+        "extension/scripts/mac/docx_image_inject.py",
+        "extension/scripts/mac/png_compat_transform.js",
+        "extension/scripts/mac/test_docx_image_compat_unit.js"
+      ],
+      "runtimeManifestFiles": 150,
+      "offlineIdentityChecks": "151/151 (runtime identity only)",
+      "priorReleaseGateLogChecks": "346/346",
+      "macAcceptanceScriptSuites": {
+        "total": 42,
+        "test_morning_mac_acceptance": 8,
+        "test_acceptance_successor": 20,
+        "test_acceptance_diff": 14,
+        "vsixUiIntegrityChecks": 16,
+        "liveHumanAcceptRejectUi": "SEPARATE_NOT_INCLUDED_IN_OFFLINE_42"
+      },
+      "liveMacWorkflows": 9,
+      "frozenManifestExactByteMatches": 0,
+      "wrapperOrTargetedWorkflows": 9,
+      "outcomeBreakdown": "9 PASS_VISIBLE_SHARED_RUN workflows across D1/D2/D3/S8 (8 new .docx files embedding 10 PNG/SVG images + 1 pre-existing r(602) refusal control preserved, plus D3 multi-space PNG/SVG graph smoke); 1 POST per workflow, 0 automatic retries; DOCX delta R3 review PASS_R3_SEALED (0 BLOCKER, 0 ADVISORY)"
+    }
+  },
+  "benchmarkedArms": {
+    "mhjung_0_15_0": {
+      "project": "mhjung0822/stata-mcp",
+      "version": "0.15.0",
+      "pinnedCommit": "2bd093323f557d7f11580559bf7cde5adfa097c6",
+      "githubApiLicense": "NOASSERTION (custom license with redistribution & reverse-engineering restrictions)",
+      "uiSurface": "Native StataMP desktop GUI",
+      "adoPlus695ListingDigest": "Unchanged before vs after isolated-root runs (listing SHA-256 matched across 695 entries); prior default global install modified profile.do and ado/plus separately",
+      "s1LightClientMedianMs": 1291.98,
+      "s1LightInBridgeMedianMs": 423.15,
+      "s1LightSampleCount": 10,
+      "s1Reg100kClientMedianMs": 1910.96,
+      "s1Reg100kInBridgeMedianMs": 551.99,
+      "s1Reg100kSampleCount": 5,
+      "s2SharedMemoryContinuation": "PASS (2-agent live relay mismatch=0; default llm push clears e() unless , keep is supplied)",
+      "s3StopRollback": "Stop not exposed on the local benchmark bridge (state rollback not tested in this round). In two separate prior native-GUI tests: (1) MCP notifications/cancelled returned HTTP 202 while loop counter continued 3->8->12; (2) separate manual GUI Break halted loop counter 3->5->5 where that assignment logged 0 real changes made. No pre-run state-restoration mechanism observed",
+      "s4aLargeLogPrecision": "64K/106K/256K numbered payload tiers PASS; 1M/2M rejected by local bridge 1 MiB body limit (BRIDGE_LIMIT_1MIB)",
+      "s4b20StepErrorRecovery": "20/20 PASS",
+      "s4cBusyConcurrencyAndHelp": "2nd execution rejected in 0.683 ms in-bridge (2845 ms client); same-round busy getHelp 109.68 / 128.29 ms in-bridge (990 / 2188 ms client); separate prior standalone GUI probe 7.13 ms",
+      "s4dErrorFidelity": "PASS (r(111), r(459), r(9) + recovery 42)",
+      "s4ePostLogCloseAllTail": "discard & clear all PASS; log close _all returned rc=0 with TAIL_MARKER_NON_ECHO missing from returned MCP output",
+      "s5MacNamedGraphExport": "SVG PASS + 566-604 B graph_meta_put JSON; native GUI direct PNG returned r(1) on both g1.png and g2.png",
+      "docxEmbeddedGraphics": "NOT_TESTED",
+      "s6bWriteOnlyDiffGate": "NOT_APPLICABLE",
+      "s8ObservedIsolatedRssMiB": "157.4-157.5 MiB idle across 3 isolated processes; single post-stress sample 240.94 MiB"
+    },
+    "workbench_0_2_1": {
+      "project": "lzhs1995/stata-workbench-shared-session",
+      "manifestVersion": "0.2.1",
+      "spdxLicense": "AGPL-3.0-or-later",
+      "uiSurface": "Ordinary VS Code window",
+      "adoPlus695ListingDigest": "Observed ado/plus 695-entry listing digest matched before and after the run; both checked profile.do paths were absent at both sampling points",
+      "s1LightClientMedianMs": 5218.03,
+      "s1LightSampleCount": 10,
+      "s1Reg100kClientMedianMs": 5208.61,
+      "s1Reg100kSampleCount": 5,
+      "s2SharedMemoryContinuation": "PASS on 100k-row two-CLI shared-session relay (mismatch=0, active e() preserved)",
+      "s3StopRollback": "20/110 TSV probe rows matched (23 differed, 67 missing)",
+      "s4aLargeLogPrecision": "64K/106K numbered tiers PASS; 256K/1M/2M missed 1 byte (-1 LF) at 256 KiB chunk boundary",
+      "s4b20StepErrorRecovery": "20/20 PASS",
+      "s4cBusyConcurrencyAndHelp": "Busy lock BLOCKED_NO_DISPATCH PASS; busy offline Help NOT_APPLICABLE",
+      "s4dErrorFidelity": "Detected in log (r(111), r(459), r(9))",
+      "s4ePostLogCloseAllTail": "PASS (1/1 TAIL_MARKER_NON_ECHO retained)",
+      "s5MacNamedGraphExport": "FAIL (named PNG overwrite defect & SVG r(693) prior to 0.2.2)",
+      "docxEmbeddedGraphics": "NOT_TESTED_IN_JOINT_RUN",
+      "s6bWriteOnlyDiffGate": "Built-in propose-edit write-only Diff gate",
+      "s8ObservedHostPlusBackendRssGiB": "~1.32 GiB (historical W1 sample: host ~1203 MiB + backend ~151 MiB)"
+    },
+    "workbench_0_2_2_candidates": {
+      "project": "lzhs1995/stata-workbench-shared-session",
+      "manifestVersion": "0.2.2",
+      "evaluatedBuildIds": [
+        "build-12",
+        "build-13"
+      ],
+      "spdxLicense": "AGPL-3.0-or-later",
+      "uiSurface": "Ordinary VS Code window (up to 2 isolated windows)",
+      "adoPlus695ListingDigest": "Observed ado/plus 695-entry listing digest (SHA-256 a2ce449756d4d801c744dbcbcc81bebcc0c71152042900c5103b2bb57d616bb6) matched before and after Build 12 and Build 13 runs; profile.do was not independently sampled on Build 12 or Build 13",
+      "s0SymlinkAndWorkspaceBoundary_B12": "PASS (/tmp and /private/tmp HTTP 200; external & symlink escape HTTP 409 OUTSIDE_WORKSPACE, payloadDispatched=false); NOT_RERUN on Build 13",
+      "s1LightClientMedianMs_B12": 1537.97,
+      "s1LightClientP90Ms_B12": 1739.52,
+      "s1LightSampleCount_B12": 10,
+      "s1LightDescriptiveDiffVsW1Pct": -70.53,
+      "s1Reg100kClientMedianMs_B12": 1356.32,
+      "s1Reg100kClientP90Ms_B12": 1531.30,
+      "s1Reg100kSampleCount_B12": 5,
+      "s1Reg100kDescriptiveDiffVsW1Pct": -73.96,
+      "s1ScopeNote": "Cross-batch descriptive client-median comparison between W1 (0.2.1) and Build 12 (Build 13 NOT_RERUN, identical dist/extension.js); does not isolate single-mechanism causality",
+      "s2HumanToAgentRelay_mac08": "Separate 74-row sysuse auto human Run Current File -> agent shared-session continuation on mac-08 (exported e(b) hex SHA-256 faa1f1065145aa9f7d6cf4beb3643022bb8ac812dba6705445d0bfe2159e39da matched; 100k two-CLI S2 was executed on W1 0.2.1 and NOT_RERUN on Build 12/13)",
+      "s3ApiStopRollback_B12": "110/110 TSV state-probe rows matched across API Stop Rounds A & B on a saved unmodified 100k-row baseline (stopByPerson=false, worker verdict EXECUTION_UNCONFIRMED_NO_RETRY, session paused until explicit continue; probed fields: active frame/filename/c(changed), datasignatures, CJK labels, first 1000 y values, auxiliary frame fr_aux, active & stored m1/m2 e(cmd)/e(depvar)/e(N)/e(b)/e(V)/100k e(sample) masks, $WB_JOINT_TAG, scalar(__joint_nonce); empty-cwd continue HTTP 200, 0 false 507; human UI Stop STOPPED_NO_RETRY and un-probed r()/seed/arbitrary matrices or external disk writes excluded); NOT_RERUN on Build 13",
+      "s4aLargeLogPrecision_B12": "5/5 numbered payload tiers matched byte-for-byte across 64K (65536 B), 106K (108544 B), 256K (262144 B), 1M (1048576 B), and 2M (2097152 B) with joined=0/0/0/0/0 after excluding echoed commands and stripping only the initial SMCL {txt} prefix while retaining original line endings (no line repair); NOT_RERUN on Build 13",
+      "s4b20StepErrorRecovery_B12_B13": "NOT_RERUN",
+      "s4cBusyConcurrencyAndHelp_B12_B13": "NOT_RERUN (zero-engine local .sthlp reader planned for v0.3)",
+      "s4dErrorFidelity_B12": "PASS on exit 459 (HTTP 500 STATA_ERROR consistent across all 7 event/client/response/lifecycle/completed/status/log layers + immediate 42 followup); NOT_RERUN on Build 13",
+      "s4eExtremeStatements_B12": "PASS (discard, clear all, and log close _all each retained 1/1 non-echoed tail marker); NOT_RERUN on Build 13",
+      "s5MacNamedGraphExport_B12": "PASS full named graph export matrix via macOS SVG->sips PNG compatibility transform & native SVG (both orders, quoted/dynamic macro names, single- vs double-space sibling filenames, no-replace r(602), graph focus preserved)",
+      "s5MacNamedGraphExport_B13": "PASS D3 multi-space PNG/SVG smoke after helper script update (full Build 12 S5 matrix NOT_RERUN on Build 13)",
+      "docxEmbeddedGraphics_B13": "PASS across 8 new .docx files embedding 10 PNG/SVG images + 1 pre-existing r(602) refusal control preserved (0700 private staging, byte-verified media, 0 observed c(rngstate) drift across tested runs)",
+      "s6aCjkSpaceMacroPath_B12": "PASS on first run (unexpanded $WBPROBE literal preserved); NOT_RERUN on Build 13",
+      "s6bWriteOnlyDiffGate": "Offline suites PASS: 14 Diff unit checks in test_acceptance_diff (within 8+20+14=42 Mac acceptance script tests) + 16 VSIX UI integrity checks; governs propose-edit submissions (live human Accept/Reject UI check tracked separately)",
+      "s8ProcessCleanup_B12_B13": "PASS at +5s and +30s post-close sampling points (0 residual Mac Stata processes or listening ports observed); continuous RSS time-series NOT_RERUN on Build 12/13"
+    }
+  }
+}

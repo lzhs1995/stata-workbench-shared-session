@@ -223,92 +223,97 @@ Full history: [CHANGELOG.md](CHANGELOG.md) and [Releases](https://github.com/lzh
 ## Related projects
 
 This project is derived from tmonk/stata-workbench. It serves the same users as
-that project, hanlulong/stata-mcp and Stata All in One (SAiO): people who run
-Stata in VS Code and want AI agents to run Stata as well. This repository is not
-a GitHub fork of any of them.
+that project, hanlulong/stata-mcp, Stata All in One (SAiO), and mhjung0822/stata-mcp:
+people who run Stata locally and want AI agents to work alongside them. This
+repository is not a GitHub fork of any of them.
 
-<p align="center"><img src=".github/assets/related-projects.png" width="100%" alt="Figure 3, region 1: tmonk/stata-workbench is the code origin and credits portions derived from hanlulong/stata-mcp; tmonk/mcp-stata is the Stata service; hanlulong/stata-mcp is a design comparison; SAiO, derived from Stata Outline, was referenced for feature design and README structure without copying code. Region 2: in tmonk/stata-workbench the person and the agent use two Stata processes; in hanlulong/stata-mcp a call without session_id joins the editor's default session and a named session gets its own worker; in SAiO the Console and the AI Skill are two runtimes; in this project both use one visible session per window"></p>
-<p align="center">Figure 3. Lineage of similar projects, and where the person's and the agent's commands run (checked 2026-12-08)</p>
+> **Empirical method & batch-result summary (StataNow 19.5 MP · Build 12: 53 workflows + Build 13: 9 DOCX/graph workflows):**
+> [English Summary (`docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.md`)](docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.md) ·
+> [简体中文结果摘要 (`docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.zh-CN.md`)](docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.zh-CN.md) ·
+> [JSON Summary & GitHub Metadata Snapshot (`docs/benchmarks/BENCHMARK-SUMMARY-20261218.json`)](docs/benchmarks/BENCHMARK-SUMMARY-20261218.json)
+
+<p align="center"><img src=".github/assets/related-projects.png" width="100%" alt="Figure 3, region 1: lineage across hanlulong/stata-mcp, tmonk/mcp-stata, tmonk/stata-workbench, SAiO 0.3.18, mhjung0822/stata-mcp 0.15.0 and IMNMV/ClaudeR. Region 2: tmonk/stata-workbench (with external stdio MCP) and SAiO + Stata-AI-Skill isolate the agent's Stata runtime from the researcher's; hanlulong/stata-mcp shares its default worker when session_id is omitted and isolates named session_id workers (without live Terminal agent cards or pre-run restore); mhjung0822/stata-mcp 0.15.0 shares native StataMP desktop GUI memory (no pre-run state-restore hook observed); this project (v0.2.2 candidate) shares one visible VS Code Stata session per window, with Build 12 110/110 API Stop TSV probe restoration on a saved unmodified baseline, 1.36–1.54 s descriptive warm client medians, 5 numbered payload tiers (64K–2M) plus post-log-close tail marker, macOS SVG-to-sips PNG conversion, Build 13 8-document putdocx test, and a write-only propose-edit Diff gate"></p>
+<p align="center">Figure 3. Lineage of similar projects, and where the person's and the agent's commands run (checked 2026-12-18 · <a href=".github/assets/related-projects.png">full-size PNG</a> · <a href=".github/assets/related-projects.svg">SVG</a>)</p>
 
 | Project | Relationship |
 | --- | --- |
 | [tmonk/stata-workbench](https://github.com/tmonk/stata-workbench) | Code origin. This project is a derivative distribution of it under AGPL-3.0-or-later, not a GitHub fork. Inherits the Stata Terminal, Data Browser and core commands/settings, and adds `startSession`, `visibleBridgePort`, `minimumFreeDiskGiB`, `runtimeRoot` and `sourcePathMappings` in the same namespace |
 | [tmonk/mcp-stata](https://github.com/tmonk/mcp-stata) | The Stata service this project runs (`mcp-stata` 1.26.1, a private runtime copy per window); tmonk/stata-workbench runs it too |
 | [hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp) | Design comparison and early Windows comparison scripts ([early Windows tooling](docs/LEGACY_WINDOWS.md)). tmonk/stata-workbench credits portions derived from it |
-| [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one) (SAiO) | Its feature design and README structure were referenced; the Features and Architecture sections of this README follow its layout. No code was copied |
-| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR) (R · RStudio) | Design reference for sharing a live statistical session. ClaudeR evaluates [synchronous R code](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/R/ui.R) in the RStudio session’s `.GlobalEnv`. No code was copied. [Package license](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/DESCRIPTION) · `MIT + file LICENSE` · ★ 381 (2026-12-08) |
+| [ZihaoVistonWang/stata-all-in-one](https://github.com/ZihaoVistonWang/stata-all-in-one) (SAiO) | Its feature design and README structure were referenced; the Features and Architecture sections of this README follow its layout. No code or binaries were copied |
+| [mhjung0822/stata-mcp](https://github.com/mhjung0822/stata-mcp) (`0.15.0`) | Empirically benchmarked native-GUI shared-session peer (`NOASSERTION`, custom license at `2bd0933`). Shares live native `StataMP` desktop GUI memory (`157.4–157.5 MiB` idle / `240.94 MiB` post-stress RSS across 3 isolated processes; `109.68 / 128.29 ms` in-bridge / `990 / 2,188 ms` client busy `getHelp`, `7.13 ms` in a separate prior GUI probe). Candidate 4-tier routing (`0.1.0-dev.11`, `v0.2.2` compatibility pending in our [operating skill](https://github.com/lzhs1995/stata-workbench-shared-session-skill)) pairs it strictly for isolated-root, read-only Tier-1 queries (`< 10` commands, `< 262,144` UTF-8 bytes, `< 30 s`, `0` writes/exports). No code or binaries were copied |
+| [IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR) (R · RStudio) | Design reference for sharing a live statistical session. ClaudeR evaluates [synchronous R code](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/R/ui.R) in the RStudio session’s `.GlobalEnv`. No code was copied. [Package license](https://github.com/IMNMV/ClaudeR/blob/4bd96b261cd1c82cce90b0b31b0fd0a7ee4a0ce5/DESCRIPTION) · `MIT + file LICENSE` (GitHub API: `NOASSERTION`) · ★ 386 (`2026-12-18T17:28:34Z`) |
 
 tmonk/stata-workbench, hanlulong/stata-mcp, SAiO and IMNMV/ClaudeR are credited in [NOTICE](NOTICE).
 
 ### What they share
 
-- All four are VS Code extensions that run a local, licensed Stata from the
-  editor, either a whole `.do` file or a selection.
-- Each shows Stata output inside VS Code, has a data viewer and displays graphs.
-- Each lets AI agents run Stata: through MCP (tmonk, hanlulong), through a
-  separate AI Skill service (SAiO) or through this project's `workbench_agent.py`.
-- With tmonk/stata-workbench this project also shares the `mcp-stata` backend, the Terminal and Data Browser, the base `stataMcp.*` namespace and the AGPL-3.0-or-later licence.
+- All five run a local, licensed Stata installation and let AI agents execute Stata commands.
+- Four of them (`this project`, `tmonk/stata-workbench`, `hanlulong/stata-mcp` and `SAiO`) are VS Code extensions with in-editor output, data viewing and graph previews, while `mhjung0822/stata-mcp` attaches directly to Stata's native desktop GUI.
+- **Live memory sharing paths**: `mhjung0822/stata-mcp 0.15.0` attaches directly to Stata's native desktop GUI; `this project` shares one visible VS Code Stata session per window with pre-run checkpoint restoration and a write-only Diff gate; `hanlulong/stata-mcp` allows MCP calls omitting `session_id` to join its `"default"` HTTP worker (without live Terminal agent cards or pre-run restore), whereas named `session_id` workers, `SAiO` + `Stata-AI-Skill`, and external-stdio `tmonk/stata-workbench` run in separate processes.
 
 ### Where the agent's commands run
 
 - **tmonk/stata-workbench.** The agent's MCP client starts its own stdio
   `mcp-stata` (`uvx`), so the agent works in a second Stata process with its
-  own memory. The person's data and estimates reach it through saved files.
+  own memory. Saving a `.dta` file relays dataset observations and labels on disk, while live frames, macros, and active `e(b)` stay separate across processes unless explicitly exported or re-estimated.
 - **hanlulong/stata-mcp.** One server on `localhost:4000` runs sessions chosen
   by ID. Editor runs use the session `"default"`. An MCP call without
   `session_id` joins that session; a named session gets its own Stata worker
-  process with its own data and macros (multi-session mode, on by default, up to
-  100 sessions of about 200–300 MB each).
+  process with its own data and macros (multi-session mode, on by default, configured ceiling `max_sessions=100` of about 200–300 MB each; 100-way concurrency not tested here).
 - **SAiO 0.3.18** (`package.json` at `5153089`; the latest GitHub release is
   still 0.3.17). The Embedded Console runs in a Node.js worker with a C++
   addon that loads the Stata library. The AI Skill is a separate route: a local Rust service (default `127.0.0.1:19522` in `Stata-AI-Skill`) with a serial worker that loads the library
   through FFI, independent of the VS Code extension.
-- **This project.** The person and agents take turns in the one visible session
-  of each window. An agent continues from the person's state, and the other way
-  round, and the person sees the agent's run, can stop it and reviews its edits.
+- **mhjung0822/stata-mcp 0.15.0.** A local Go MCP server bridges into the open
+  native `StataMP` desktop GUI window. Human commands in Stata's native Command
+  box and AI MCP calls run in the same live Stata memory (`157.4–157.5 MiB` idle / `240.94 MiB` post-stress RSS across 3 isolated processes; `109.68 / 128.29 ms` in-bridge / `990 / 2,188 ms` client busy `getHelp`, `7.13 ms` in a separate prior GUI probe), without an observed pre-run state-restoration hook or a VS Code source-edit Diff gate.
+- **This project (`v0.2.2` candidate).** The person and agents take turns in the one visible
+  VS Code session of each window (`<= 2` isolated windows). An agent continues directly
+  from the person's live frames and `e(b)`, and the person watches the live stream,
+  can `Stop` (with `Build 12` API `Stop` matching **`110/110` TSV state-probe rows** on a saved unmodified baseline and pausing the session until explicit `continue`), and reviews `.do` edits
+  in a write-only Diff.
 
-### Where they differ
+### Where they differ (checked 2026-12-18)
 
-The links follow the table columns and show each default branch at the end of 2026-12-08 in Taipei. Commit dates use UTC. [634ae2b](https://github.com/lzhs1995/stata-workbench-shared-session/commit/634ae2b41f6383264c45aa1cd93444f05e4678ad) · [d36f7be](https://github.com/tmonk/stata-workbench/commit/d36f7be03711fe47eb5c7cecc0048f0fa49ab825) · [5b053cb](https://github.com/hanlulong/stata-mcp/commit/5b053cb63e7dfaa095a495fc8fc45683530b213b) · [5153089](https://github.com/ZihaoVistonWang/stata-all-in-one/commit/51530896cdb209f2c0db657009ee1f545c21464e)
+The links follow the table columns and pin each default branch as captured via the GitHub REST API at `2026-12-18T17:28:34Z` (commit dates in UTC; `tmonk/mcp-stata` at [a2f9c4a](https://github.com/tmonk/mcp-stata/commit/a2f9c4abc2c7662e73684f8cf954895c6806ea27), `2026-05-11`, ★ 93): [fb31e67](https://github.com/lzhs1995/stata-workbench-shared-session/commit/fb31e67c87dae733c27e4a851a12a9ac2aa8b04b) · [2bd0933](https://github.com/mhjung0822/stata-mcp/commit/2bd093323f557d7f11580559bf7cde5adfa097c6) · [d36f7be](https://github.com/tmonk/stata-workbench/commit/d36f7be03711fe47eb5c7cecc0048f0fa49ab825) · [5b053cb](https://github.com/hanlulong/stata-mcp/commit/5b053cb63e7dfaa095a495fc8fc45683530b213b) · [5153089](https://github.com/ZihaoVistonWang/stata-all-in-one/commit/51530896cdb209f2c0db657009ee1f545c21464e).
 
-| | This project | tmonk/stata-workbench | hanlulong/stata-mcp | SAiO |
-| --- | --- | --- | --- | --- |
-| License | AGPL-3.0-or-later | AGPL-3.0-or-later | MIT | MIT |
-| GitHub stars (2026-12-08) | 1 | 33 | 538 | 51 |
-| Last commit on the default branch | 2026-12-07 | 2026-05-10 | 2026-11-07 | 2026-11-27 |
-| Install | Reviewed VSIX (0.2.1 candidate, not released); earlier pre-releases on GitHub Releases | VS Code Marketplace, Open VSX | VS Code Marketplace, Open VSX, GitHub Releases | VS Code Marketplace, Open VSX, GitHub Releases |
-| Platforms (as documented) | macOS and Windows; 0.2.1 acceptance pending; Linux not verified | macOS, Windows, Linux | Windows, macOS, Linux | macOS, Windows; Linux through Remote-SSH (x86_64, Embedded Console only) |
-| Stata backend | `mcp-stata` 1.26.1, a private copy per window (`pystata`) | `mcp-stata` through `uvx` | MCP server run by the extension (needs `uv`) | Node.js worker and C++ addon that load the Stata library |
-| How an agent runs Stata | `tools/workbench_agent.py` → authenticated loopback bridge → the session open in that window | The agent's MCP client starts its own stdio `mcp-stata` | MCP over HTTP at `localhost:4000`; default or named session | AI Skill: a local Rust service whose runtime is independent of the extension |
-| Parallel sessions | Two, one per window | Each MCP host starts its own `mcp-stata` | Up to 100 named sessions | Console and AI Skill are separate runtimes |
-| Editor language support | None; pair it with a Stata language extension | Syntax highlighting | Syntax highlighting | Highlighting, completion, hover help, outline |
-| Data viewer | Data Browser | Data Browser (Apache Arrow) | Data Viewer with an `if` filter | Data Viewer; also opens `.dta` files without Stata |
-| Graphs | Terminal thumbnails and the Stata Graphs panel | Graph artifact cards | VS Code panel or browser | In the Embedded Console |
+| | This project (`v0.2.2` candidate) | `mhjung0822/stata-mcp` (`0.15.0`) | `tmonk/stata-workbench` | `hanlulong/stata-mcp` | `SAiO` (`0.3.18` at `5153089`) |
+| --- | --- | --- | --- | --- | --- |
+| License | `AGPL-3.0-or-later` | Custom (`NOASSERTION`) | `AGPL-3.0-or-later` | `MIT` | MIT + third-party (`NOASSERTION`) |
+| GitHub stars (2026-12-18) | 2 | 2 | 33 | 539 | 52 |
+| Last commit on the default branch (UTC) | 2026-12-16 (`fb31e67`) | 2026-12-13 (`2bd0933`) | 2026-05-10 (`d36f7be`) | 2026-11-07 (`5b053cb`) | 2026-11-27 (`5153089`) |
+| Human + external AI live memory | **Yes** (1 ordinary VS Code window = 1 shared session, `<= 2` windows) | **Yes** (shared native `StataMP` desktop GUI) | **Separate stdio process** when external MCP connects | **`"default"` shared if no `session_id`; named sessions isolated (configured cap `100`)** | **No** (Console & Rust AI Skill are 2 runtimes) |
+| Mid-run `Stop` & state restore | **`110/110` API `Stop` TSV probe restore on saved baseline (`B12`, `EXECUTION_UNCONFIRMED_NO_RETRY`, paused until `continue`)** | **No state-restore hook observed** (`Stop` not on bridge; prior GUI `202` `3->8->12`, GUI `Break` `3->5->5` w/ `0 real changes`) | Basic break; no checkpoint restore | Stop execution; no checkpoint restore | Console interrupt; no checkpoint restore |
+| Warm client median (`StataNow 19.5 MP`) | **`1,538 ms` light (`n=10`) / `1,356 ms` 100k OLS (`n=5`) (`B12`, descriptive)** | **`1,292 ms` light (`n=10`) / `1,911 ms` 100k OLS (`n=5`)** (`423 / 552 ms` in-bridge) | Interactive stdio (`NOT_TESTED` under suite) | HTTP worker (`NOT_TESTED` under suite) | Embedded C++ / Rust (`NOT_TESTED` under suite) |
+| Large payloads & `log close _all` | **`5/5` numbered tiers `64K–2M` (`0` joined lines, `B12`) + retains post-`log close _all` marker** | **`64K–256K` PASS; local bridge `1 MiB` limit; `log close _all` omits tail marker** | Upstream stdio stream | File/stream log | Separate skill output |
+| macOS named `PNG`/`SVG` & `putdocx` | **`B12` full named `graph export` (SVG->`sips` `PNG` & `SVG`); `B13` `D3` smoke + `8` `putdocx` / `10` images** | `SVG` PASS + `566–604 B` JSON; **GUI direct `PNG` returned `r(1)`** | Graph artifact cards (`src/artifact-utils.js` at `d36f7be`; `NOT_TESTED` here) | Scoped export | Embedded Console preview |
+| `.do` source edit gate (`propose-edit`) | **Write-only VS Code Diff (`Accept` writes file, never auto-runs; `14` Diff unit + `16` UI checks)** | `N/A` | None | None | None |
+| Busy-state Help & observed RSS | `W1` (`0.2.1`) `~1.32 GiB` host+backend (`B12`/`B13` RSS not rerun; `+5s`/`+30s` `0` residual engines; local `.sthlp` Help planned for `v0.3`) | **`109.7 / 128.3 ms` in-bridge (`990 / 2,188 ms` client; `7.13 ms` prior GUI) busy `getHelp`; `157.4–157.5 MiB` idle / `240.94 MiB` post-stress RSS** | VS Code + dual `mcp-stata` | `~200–300 MB` per worker (documented) | CJK completion, `**#` outline, zero-Stata `.dta` view |
 
-What this project adds: one visible session per window that the person and
-agents take turns in, so neither side relays data through files; token and
-identity checks before each agent run; at most one POST per run and no automatic
-resubmission; Stop that restores an agent run's checkpoint, verified before
-the run counts as paused; reviewed diffs whose Accept never executes Stata; and a private receipt per run.
+### Five measured capabilities of this project (`v0.2.2` candidates `Build 12` & `Build 13`)
 
-What it lacks: editor language features (highlighting, completion, outline,
-hover help), a Marketplace or Open VSX listing, a stable release, Linux testing
-and more than two parallel sessions. Runs in one session take turns, so an agent
-waits while the person's command runs. The other projects choose differently:
-hanlulong/stata-mcp offers many isolated sessions, SAiO's AI Skill also works
-without VS Code, and tmonk/stata-workbench keeps the agent's Stata process apart
-from the person's.
+1. **Pre-run checkpoint `Stop` restoration (`110/110` TSV state-probe match on `Build 12`)** — Across two API `Stop` rounds (`stopByPerson=false`) on a saved, unmodified 100k-row baseline, the worker returned `EXECUTION_UNCONFIRMED_NO_RETRY`, the session stayed paused until an explicit `continue`, and all `110/110` probed TSV rows matched pre- vs. post-stop: active frame/`c(filename)`/`c(changed)`, `datasignature`s, CJK labels, first `1,000` `y` values, auxiliary frame `fr_aux`, active model and stored estimates `m1`/`m2` (`e(cmd)`, `e(depvar)`, `e(N)`, `e(b)`, `e(V)`, 100k-row `e(sample)` masks), `$WB_JOINT_TAG`, and `scalar(__joint_nonce)` (human UI `Stop` `STOPPED_NO_RETRY` conditions, un-probed `r()`/RNG seed/arbitrary matrices, and external disk writes are outside this probe).
+2. **Descriptive warm turn-taking (`1,356–1,538 ms` client median on `Build 12`)** — Across block-sequential batches, client median turnaround differed by `-70.53%` on `s1_light.do` (`5,218.03 ms` on `v0.2.1` vs. `1,537.97 ms` on `Build 12`, `n = 10`) and `-73.96%` on 100k-row `s1_reg.do` OLS (`5,208.61 ms` vs. `1,356.32 ms`, `n = 5`). `v0.2.2` implements exact completion-marker fast-release alongside pre-run checkpointing (descriptive cross-batch comparison; single-factor causality not isolated).
+3. **`64K–2M` numbered payload fidelity & `log close _all` marker survival (`Build 12`)** — After excluding echoed commands and stripping only the initial SMCL `{txt}` prefix with original line endings retained (no line repair), all `5/5` numbered UTF-8 payload tiers up to `2 MiB` matched literal bytes (`joined = 0/0/0/0/0`), and `discard`, `clear all`, and `log close _all` each retained `1/1` non-echoed tail marker.
+4. **macOS named `PNG`/`SVG` export (`Build 12` + `Build 13` smoke) & private-staged `putdocx` (`Build 13`)** — `Build 12` passed the full named `graph export` matrix (via `scripts/mac/png_compat_transform.js` SVG->`sips` PNG on macOS and native SVG: forward/reverse order, quoted/dynamic macros, single- vs. double-space sibling filenames, and `no-replace` `r(602)`); after helper updates, `Build 13` passed `D3` multi-space PNG/SVG smoke and verified `8` new `.docx` reports (`10` embedded PNG/SVG images + `1` preserved `r(602)` control) in `0700` private staging with `0` observed `c(rngstate)` drift.
+5. **Write-only `propose-edit` Diff gate, `20 GB` `fs.statfsSync` disk admission guard, and `AGPL-3.0-or-later` source auditability** — Offline suites passed `14` Diff unit tests (`8 + 20 + 14 = 42` Mac acceptance script checks) + `16` VSIX UI checks; the observed `ado/plus` `695`-entry listing digest matched before and after `Build 12` and `Build 13` runs (`profile.do` was not independently sampled on `Build 12`/`Build 13`; on `W1`, both checked `profile.do` paths were absent at both sampling points), owner-only `0600`/ACL loopback tokens guard sessions, and `+5s` / `+30s` post-close sampling points observed `0` residual Mac Stata processes or ports.
 
-Sources, read on 2026-12-08: the README, LICENSE and repository metadata of
-[tmonk/stata-workbench](https://github.com/tmonk/stata-workbench#readme),
-[tmonk/mcp-stata](https://github.com/tmonk/mcp-stata#readme),
-[hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp#readme) and
-[SAiO](https://github.com/ZihaoVistonWang/stata-all-in-one#readme);
+What it intentionally delegates or plans next: static `.do` syntax highlighting, CJK completion and `**#` outline are best provided today by pairing a Stata language extension (while zero-engine `.sthlp` busy Help, `sfi` `/inspect`, and zero-engine `.dta` preview are planned for `v0.3`). In our companion [operating skill](https://github.com/lzhs1995/stata-workbench-shared-session-skill), candidate 4-tier routing (`0.1.0-dev.11`, `v0.2.2` compatibility pending signoff; `main` currently pins `0.2.1`) restricts Tier-1 `mhjung0822/stata-mcp 0.15.0` usage strictly to isolated-root, read-only queries (`< 10` side-effect-free commands, single request `< 262,144` UTF-8 bytes, `< 30 s`, `0` disk writes/exports) and routes Tier-2 stateful/export workflows to `Stata Workbench Shared Session`.
+
+Sources, checked on 2026-12-18 (GitHub REST API snapshot `2026-12-18T17:28:34Z` in [`docs/benchmarks/BENCHMARK-SUMMARY-20261218.json`](docs/benchmarks/BENCHMARK-SUMMARY-20261218.json)): the README, LICENSE/package metadata and pinned commits of
+[tmonk/stata-workbench](https://github.com/tmonk/stata-workbench#readme) (`d36f7be`),
+[tmonk/mcp-stata](https://github.com/tmonk/mcp-stata#readme) (`a2f9c4a`),
+[hanlulong/stata-mcp](https://github.com/hanlulong/stata-mcp#readme) (`5b053cb`),
+[SAiO](https://github.com/ZihaoVistonWang/stata-all-in-one#readme) (`5153089`),
+[mhjung0822/stata-mcp](https://github.com/mhjung0822/stata-mcp#readme) (`0.15.0` at `2bd0933`), and
+[IMNMV/ClaudeR](https://github.com/IMNMV/ClaudeR#readme) (`4bd96b2`);
 hanlulong's `src/session_manager.py`, `src/stata_mcp_server.py` and
 `src/extension.js` at `5b053cb`; SAiO's
 [architecture notes](https://github.com/ZihaoVistonWang/stata-all-in-one/blob/main/architecture/ARCHITECTURE.md)
-and changelog at `5153089`; and the
-[Stata-AI-Skill](https://github.com/ZihaoVistonWang/Stata-AI-Skill#readme) README.
+and changelog at `5153089`; the
+[Stata-AI-Skill](https://github.com/ZihaoVistonWang/Stata-AI-Skill#readme) README; and our
+[empirical method and batch-result summary](docs/benchmarks/OBJECTIVE-COMPARISON-2026-12.md).
 Star counts change over time.
 
 ## Candidate identity
