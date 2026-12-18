@@ -7,7 +7,10 @@ import argparse
 import json
 import os
 import re
+import secrets
 import shutil
+import stat
+import subprocess
 import struct
 import sys
 import tempfile
@@ -32,7 +35,8 @@ for prefix in ("w", "r", "wp", "a", "pic"):
 ET.register_namespace("", NS["pr"])
 
 MARKER_RE = re.compile(
-    r"^__CODEX_DOCX_IMAGE_V1__\|path=(.*?)\|width=(.*?)\|height=(.*?)"
+    r"^__CODEX_DOCX_IMAGE_V1__\|(?:cwd=(?P<cwd>.*?)\|)?(?:stage=(?P<stage>[^|]*)\|)?"
+    r"path=(?P<path>.*?)\|width=(?P<width>.*?)\|height=(?P<height>.*?)"
     r"\|__END_CODEX_DOCX_IMAGE_V1__$"
 )
 REL_IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
@@ -173,6 +177,75 @@ def ensure_content_type(root: ET.Element, extension: str, content_type: str) -> 
     ET.SubElement(root, q("ct", "Default"), {"Extension": extension, "ContentType": content_type})
 
 
+def stage_dir(token: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{24}", token):
+        raise ValueError("DOCX_IMAGE_COMPAT_INVALID_STAGE")
+    return Path(tempfile.gettempdir()).resolve() / f"wb-docx-stage-{token}"
+
+
+def stage_image(src: Path, receipt: Path, sips: str | None) -> None:
+    # Stata runs this shell command at image time, once per loop iteration.
+    # Only the pointer is a Stata tempfile. The snapshot survives a selection.
+    src = src.expanduser()
+    is_svg = src.suffix.lower() == ".svg"
+    src = src.resolve(strict=True)
+    if not src.is_file():
+        raise ValueError(f"DOCX_IMAGE_COMPAT_IMAGE_MISSING: {src}")
+    token = secrets.token_hex(12)
+    root = stage_dir(token)
+    root.mkdir(mode=0o700)  # a collision is never ours to clean up
+    image = root / "image.png"
+    try:
+        if is_svg:
+            if not sips:
+                raise ValueError("DOCX_IMAGE_COMPAT_SVG_HELPER_MISSING")
+            subprocess.run(["/bin/sh", sips, "--svg", str(src), "--out", str(image),
+                            "--format", "png", "--width", "1200"], check=True, timeout=100)
+            (root / "image.png.__pngcompat_ok").unlink()
+        else:
+            with src.open("rb") as source, image.open("xb") as target:
+                shutil.copyfileobj(source, target)
+        image_size(image)  # the bytes determine the actual PNG/JPEG media type
+        with (root / ".owner").open("x", encoding="ascii") as owner:
+            owner.write(f"{token}:{image.stat().st_ino}")
+        with receipt.open("x", encoding="ascii") as pointer:
+            pointer.write(token)
+    except Exception:
+        shutil.rmtree(root)
+        raise
+
+
+def owned_image(token: str) -> Path:
+    root = stage_dir(token)
+    image, owner = root / "image.png", root / ".owner"
+    info = root.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
+            or info.st_uid != os.getuid() or not stat.S_ISREG(owner.lstat().st_mode)
+            or not stat.S_ISREG(image.lstat().st_mode)
+            or owner.read_text(encoding="ascii") != f"{token}:{image.stat().st_ino}"):
+        raise ValueError("DOCX_IMAGE_COMPAT_UNOWNED_STAGE")
+    return image
+
+
+def discard_stage(token: str) -> None:
+    image = owned_image(token)
+    image.unlink()
+    (image.parent / ".owner").unlink()
+    image.parent.rmdir()
+
+
+def marker_image(marker: re.Match[str], stages: set[str]) -> Path:
+    token = marker["stage"]
+    if token is not None and not re.fullmatch(r"`__wb_ds_[0-9a-f]{8}'", token):
+        image = owned_image(token)
+        stages.add(token)
+        return image
+    # Legacy markers and unexpanded source fixtures have no owned snapshot.
+    # Their path is read-only, even if it resembles a former staging filename.
+    cwd = Path(marker["cwd"] or ".")
+    return (cwd if cwd.is_absolute() else Path.cwd()) / Path(marker["path"]).expanduser()
+
+
 def inject(docx_path: Path) -> dict[str, object]:
     if not docx_path.exists() or not zipfile.is_zipfile(docx_path):
         raise ValueError(f"DOCX_IMAGE_COMPAT_INVALID_DOCX: {docx_path}")
@@ -213,14 +286,12 @@ def inject(docx_path: Path) -> dict[str, object]:
         media_names = {name.rsplit("/", 1)[-1] for name in names if name.startswith("word/media/")}
         additions: dict[str, bytes] = {}
 
-        generated_images: list[Path] = []
+        stages: set[str] = set()
         for index, (text_node, marker) in enumerate(markers, start=1):
-            image_path = Path(marker.group(1)).expanduser()
-            if not image_path.is_absolute():
-                image_path = (docx_path.parent / image_path).resolve()
+            image_path = marker_image(marker, stages)
             if not image_path.exists():
                 raise ValueError(f"DOCX_IMAGE_COMPAT_IMAGE_MISSING: {image_path}")
-            cx, cy, extension, content_type = image_extent(image_path, marker.group(2), marker.group(3))
+            cx, cy, extension, content_type = image_extent(image_path, marker["width"], marker["height"])
             media_index = index
             media_name = f"imageCodex{media_index}.{extension}"
             while media_name in media_names:
@@ -228,8 +299,6 @@ def inject(docx_path: Path) -> dict[str, object]:
                 media_name = f"imageCodex{media_index}.{extension}"
             media_names.add(media_name)
             additions[f"word/media/{media_name}"] = image_path.read_bytes()
-            if image_path.name.endswith(".__docxcompat__.png"):
-                generated_images.append(image_path)
             rel_id = f"rId{next_rel}"
             next_rel += 1
             ET.SubElement(
@@ -297,11 +366,8 @@ def inject(docx_path: Path) -> dict[str, object]:
             # Windows refuses replacement while the original ZIP handle is open.
             source.close()
             os.replace(temp_name, docx_path)
-            for generated_image in generated_images:
-                try:
-                    generated_image.unlink()
-                except FileNotFoundError:
-                    pass
+            for token in stages:
+                discard_stage(token)
         finally:
             if os.path.exists(temp_name):
                 os.unlink(temp_name)
@@ -317,8 +383,26 @@ def inject(docx_path: Path) -> dict[str, object]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--docx", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--docx")
+    mode.add_argument("--stage", action="store_true")
+    mode.add_argument("--discard")
+    parser.add_argument("--src", type=Path)
+    parser.add_argument("--receipt", type=Path)
+    parser.add_argument("--sips")
     args = parser.parse_args()
+    if args.stage or args.discard is not None:
+        try:
+            if args.stage:
+                if not args.src or not args.receipt:
+                    parser.error("--stage requires --src and --receipt")
+                stage_image(args.src, args.receipt, args.sips)
+            else:
+                discard_stage(args.discard)
+            return 0
+        except Exception as error:
+            print(f"DOCX_IMAGE_COMPAT_STAGE_FAILED: {error}", file=sys.stderr)
+            return 69
     docx_path = Path(args.docx).expanduser()
     marker_path = Path(str(docx_path) + ".__docxcompat_ok")
     try:

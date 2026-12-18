@@ -335,52 +335,60 @@ function matchDocumentSave(stmt) {
     pathInner: pathTok.pathInner,
     pathKind: pathTok.kind,
     quotedPath: pathTok.token,
-    statement: cleaned,
+    exclusive: !/\b(?:replace|append)\b/i.test(pathTok.rest),
+    statement: head[1] + "putdocx" + cleaned.slice(head[1].length + head[2].length),
   };
 }
 
-function buildDocumentImageReplacement(info, helperScript) {
-  const markerPathInner = info.isSvg
-    ? info.pathInner.replace(/\.svg$/i, ".__docxcompat__.png")
-    : info.pathInner;
-  const marker =
-    `__CODEX_DOCX_IMAGE_V1__|path=${markerPathInner}|width=${info.width}|height=${info.height}` +
-    `|__END_CODEX_DOCX_IMAGE_V1__`;
-  const lines = [
-    `* ${DOCX_COMPAT_MARKER} image marker (temp copy only)`,
-  ];
-  if (info.isSvg) {
-    const qSvg = rewrapPath(info.pathKind, info.pathInner);
-    const qPng = rewrapPath(info.pathKind, markerPathInner);
-    const qSuccess = rewrapPath(info.pathKind, markerPathInner + ".__pngcompat_ok");
-    lines.push(
-      `shell /bin/sh ${quoteSh(helperScript)} --svg ${qSvg} --out ${qPng} --format png --width 1200 --replace`,
-      `capture confirm file ${qPng}`,
-      `if _rc {`,
-      `    display as error "DOCX_IMAGE_COMPAT_SVG_CONVERT_FAILED"`,
-      `    exit 694`,
-      `}`,
-      `capture confirm file ${qSuccess}`,
-      `if _rc {`,
-      `    display as error "DOCX_IMAGE_COMPAT_SVG_MARKER_MISSING"`,
-      `    exit 694`,
-      `}`,
-      `capture erase ${qSuccess}`
-    );
-  }
-  lines.push(`${info.prefix}putdocx text ("${marker}")`);
-  return lines.join("\n");
+function buildDocumentImageReplacement(info, helperScript, docxHelperScript) {
+  const id = require("node:crypto").randomBytes(4).toString("hex");
+  const [cwd, receipt, stage, rc] = ["dc", "dr", "ds", "di"].map(key => `__wb_${key}_${id}`);
+  const ref = key => "`" + key + "'";
+  const qSrc = rewrapPath(info.pathKind, info.pathInner);
+  const qReceipt = `"${ref(receipt)}"`;
+  const helper = `shell /usr/bin/python3 ${quoteSh(docxHelperScript)}`;
+  const sips = info.isSvg ? ` --sips ${quoteSh(helperScript)}` : "";
+  const capture = /\bcapture\b/i.test(info.prefix);
+  const prefix = /\bnoisily\b/i.test(info.prefix) ? "capture noisily" : "capture";
+  const marker = `__CODEX_DOCX_IMAGE_V1__|cwd=${ref(cwd)}|stage=${ref(stage)}` +
+    `|path=${info.pathInner}|width=${info.width}|height=${info.height}|__END_CODEX_DOCX_IMAGE_V1__`;
+  // Only the local names are static. Each execution takes a fresh snapshot,
+  // including repeated iterations and selections separated from the save.
+  return [
+    `* ${DOCX_COMPAT_MARKER} snapshot at image time`,
+    `capture confirm file ${qSrc}`,
+    `local ${rc} = _rc`,
+    `if ${ref(rc)} == 0 {`,
+    `local ${cwd} = c(pwd)`,
+    `tempfile ${receipt}`,
+    `${helper} --stage --src ${qSrc} --receipt ${qReceipt}${sips}`,
+    `local ${rc} 694`,
+    `capture confirm file ${qReceipt}`,
+    `if _rc == 0 {`,
+    `local ${stage} = fileread(${qReceipt})`,
+    `capture erase ${qReceipt}`,
+    `if strlen("${ref(stage)}") == 24 & regexm("${ref(stage)}", "^[0-9a-f]+$") {`,
+    `${prefix} putdocx text ("${marker}")`,
+    `local ${rc} = _rc`,
+    `if ${ref(rc)} != 0 {`,
+    `${helper} --discard ${ref(stage)}`,
+    "}", "}", "}", "}",
+    ...[cwd, receipt, stage].map(name => `capture macro drop _${name}`),
+    `${capture ? "capture " : ""}mata: exit((${ref(rc)}, _stata("macro drop _${rc}"))[1])`,
+  ].join("\n");
 }
 
 function buildDocumentSaveReplacement(info, helperScript) {
   const markerPath = rewrapPath(info.pathKind, info.pathInner + ".__docxcompat_ok");
-  const lines = [
-    `* ${DOCX_COMPAT_MARKER} post-save injection (temp copy only)`,
-    info.statement,
-  ];
-  // A captured native save can return 602. Never invoke the postprocessor
-  // on a pre-existing document when the save failed. Preserve the native rc.
+  const lines = [`* ${DOCX_COMPAT_MARKER} post-save injection (temp copy only)`];
   const rc = info.capture && "__wb_doc_" + require("node:crypto").randomBytes(4).toString("hex");
+  // Stata 19.5 putdocx can report 198 on an existing file. Check first for
+  // 602 and leave both the original and the pending document intact for retry.
+  if (info.exclusive) {
+    lines.push(`${rc ? "capture " : ""}confirm new file ${info.quotedPath}`);
+    if (rc) lines.push(`local ${rc} = _rc`, `if \`${rc}' == 0 {`);
+  }
+  lines.push(info.statement);
   if (rc) lines.push(`local ${rc} = _rc`, `if \`${rc}' == 0 {`);
   lines.push(
     `shell /usr/bin/python3 ${quoteSh(helperScript)} --docx ${info.quotedPath}`,
@@ -391,6 +399,7 @@ function buildDocumentSaveReplacement(info, helperScript) {
     `}`,
     `capture erase ${markerPath}`,
   );
+  if (rc && info.exclusive) lines.push("}");
   if (rc) lines.push("}", `capture mata: exit((\`${rc}', _stata("macro drop _${rc}"))[1])`);
   return lines.join("\n");
 }
@@ -663,7 +672,7 @@ function transformDoSource(source, options = {}) {
         };
       }
       const block = imageInfo
-        ? buildDocumentImageReplacement(imageInfo, helperScript)
+        ? buildDocumentImageReplacement(imageInfo, helperScript, docxHelperScript)
         : buildDocumentSaveReplacement(saveInfo, docxHelperScript);
       replacements.push({
         kind: imageInfo ? "document-image" : "document-save",

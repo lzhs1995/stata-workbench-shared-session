@@ -143,8 +143,8 @@
       "bytes": 5715220
     },
     "scripts/mac/png_compat_transform.js": {
-      "sha256": "e1e8b29e19119eb2fc9e9b3242879ddc2c3d16a3f7e29777c60161da771dcd37",
-      "bytes": 31766
+      "sha256": "d7e4f3f3f94e94cb8102b24f95b4006a55be70cb79ddbb728b475566cbb6ba6a",
+      "bytes": 32761
     },
     "dist/ui-shared/mark.min.js": {
       "sha256": "21d62e1053f7589fe6365cccd7c636d1781abf7879a605d8ce5f1f5b81a7b8fa",
@@ -355,8 +355,8 @@
       "bytes": 13897
     },
     "scripts/mac/docx_image_inject.py": {
-      "sha256": "f643c587b7c1d935c49b096c52d7e7f52a20fc59fdfb226686b3ba7fe37338f0",
-      "bytes": 14252
+      "sha256": "e20d2b6b0c3985bbee5066e60b2665c610ea1fbf58f5fe83b562079dfb7af23c",
+      "bytes": 17669
     },
     "scripts/mac/png_compat_sips.sh": {
       "sha256": "9c6747dfb78072be38240c2ab5e2970fba72e5ef8938d43ca0b7dd1dc57eb992",
