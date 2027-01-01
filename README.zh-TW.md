@@ -7,7 +7,7 @@
 **VS Code 擴充套件：你和 AI agent 輪流使用同一個看得見的 Stata 工作階段，共享資料、巨集、純量、結果和圖。**
 
 [![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
-[![Release v0.2.1](https://img.shields.io/badge/release-v0.2.1-255979)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1)
+[![Release v0.2.2](https://img.shields.io/badge/release-v0.2.2-255979)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.2)
 [![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
 ![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
 
@@ -667,7 +667,7 @@ Next 歷史操作文件保留原來的適用範圍；一般視窗候選版請使
 如果 Stata Workbench 共享工作階段對已發表的研究有幫助，請引用：
 
 ```text
-Lu, R. (2026). Stata Workbench Shared Session (Version 0.2.1) [Computer software]. https://github.com/lzhs1995/stata-workbench-shared-session
+Lu, R. (2026). Stata Workbench Shared Session (Version 0.2.2) [Computer software]. https://github.com/lzhs1995/stata-workbench-shared-session
 ```
 
 ```bibtex
@@ -677,7 +677,7 @@ license = {AGPL-3.0-or-later},
 month = dec,
 title = {{Stata Workbench Shared Session}},
 url = {https://github.com/lzhs1995/stata-workbench-shared-session},
-version = {0.2.1},
+version = {0.2.2},
 year = {2026}
 }
 ```
