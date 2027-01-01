@@ -7,7 +7,7 @@
 **A VS Code extension that lets you and AI agents take turns in one visible Stata session, sharing the same data, macros, scalars, results and graphs.**
 
 [![Public Release Checks](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml/badge.svg?branch=main)](https://github.com/lzhs1995/stata-workbench-shared-session/actions/workflows/release-checks.yml)
-[![Release v0.2.1](https://img.shields.io/badge/release-v0.2.1-255979)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.1)
+[![Release v0.2.2](https://img.shields.io/badge/release-v0.2.2-255979)](https://github.com/lzhs1995/stata-workbench-shared-session/releases/tag/v0.2.2)
 [![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-39744b)](LICENSE)
 ![VS Code 1.75+](https://img.shields.io/badge/VS_Code-1.75%2B-356484)
 
@@ -740,7 +740,7 @@ for the ordinary-window candidate.
 If Stata Workbench Shared Session contributes to published work, please cite it:
 
 ```text
-Lu, R. (2026). Stata Workbench Shared Session (Version 0.2.1) [Computer software]. https://github.com/lzhs1995/stata-workbench-shared-session
+Lu, R. (2026). Stata Workbench Shared Session (Version 0.2.2) [Computer software]. https://github.com/lzhs1995/stata-workbench-shared-session
 ```
 
 ```bibtex
@@ -750,7 +750,7 @@ license = {AGPL-3.0-or-later},
 month = dec,
 title = {{Stata Workbench Shared Session}},
 url = {https://github.com/lzhs1995/stata-workbench-shared-session},
-version = {0.2.1},
+version = {0.2.2},
 year = {2026}
 }
 ```
